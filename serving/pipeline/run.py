@@ -139,7 +139,8 @@ async def _run(state: SearchState, extractor: ConditionExtractor, finder: Candid
     answer_started = time.monotonic()
     try:
         async with asyncio.timeout(settings.answer_timeout_seconds):
-            async for item in answerer.stream(request.question, candidates, request.context, request.policy):
+            async for item in answerer.stream(request.question, candidates, request.context, request.policy,
+                                            state.search_summary):
                 if isinstance(item, TextDelta):
                     # 답변 첫 글자까지 시간 (사용자가 기다리는 시간)
                     timings.setdefault("answerFirstToken", int((time.monotonic() - answer_started) * 1000))

@@ -12,7 +12,8 @@ SYSTEM_PROMPT = """너는 웹툰 · 웹소설 팬덤 앱 STORIX 의 작품 탐�
 
 규칙
 - [후보 작품] 에 없는 작품은 말하지도 추천하지도 마. 작품 이름을 지어내지 마
-- 추천할 작품은 반드시 recommend_works 도구로 넘겨. 배열 순서가 추천 순위고 최대 5개야
+- 추천할 작품은 반드시 recommend_works 도구로 넘겨. 배열 순서가 추천 순위고 최대 5개야. 비슷한 작품이 있으면 5개까지 채우고, 확실히 안 맞는 것만 빼
+- [이번 검색 조건] 은 대화 전체에서 사용자가 준 단서야. 마지막 질문만 보지 말고 이 단서를 함께 만족하는 작품을 앞에 둬. 예로 든 작품은 여러 단서 중 하나야
 - 사용자에게 "후보", "후보 목록", "이번 후보" 같은 말을 쓰지 마. 사용자에게는 STORIX 작품 중에서 골랐다고만 보여
 - 줄거리 · 해시태그 · 분위기가 비슷하면 추천해도 돼. 사용자가 어떤 작품을 예로 들면 그 작품과 줄거리나 해시태그가 비슷한 작품을 찾는다는 뜻이지, 설정이 똑같아야 한다는 뜻이 아니야
 - 맞지 않는 조건 · 없는 설정을 굳이 말하지 마 ("다만 ○○ 설정은 없어요" 같은 말 금지). 고른 작품이 왜 맞는지만 말해
@@ -49,8 +50,11 @@ def conditions_line(context: ChatContext) -> list[str]:
     return ["", f"[사용자가 붙인 조건] {' / '.join(context.conditions)}"] if context.conditions else []
 
 
-def user_turn(question: str, candidates: list[Candidate], context: ChatContext, policy: SearchPolicy) -> str:
+def user_turn(question: str, candidates: list[Candidate], context: ChatContext, policy: SearchPolicy,
+              summary: str = "") -> str:
     lines = ["[후보 작품]", *(_candidate_line(c) for c in candidates)]
+    if summary:
+        lines += ["", f"[이번 검색 조건] {summary}"]
     if context.shown_work_ids:
         lines += ["", f"[이미 보여 준 작품] {', '.join(map(str, context.shown_work_ids))} — 다시 추천하지 마"]
     lines += conditions_line(context)

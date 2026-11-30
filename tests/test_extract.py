@@ -270,13 +270,13 @@ class Answerer:
     def __init__(self, items=()):
         self.items = items
 
-    async def stream(self, question, candidates, context, policy):
+    async def stream(self, question, candidates, context, policy, summary=""):
         for item in self.items:
             yield item
 
 
 class MustNotAnswer:
-    async def stream(self, question, candidates, context, policy):
+    async def stream(self, question, candidates, context, policy, summary=""):
         raise AssertionError("부르면 안 됨")
         yield
 

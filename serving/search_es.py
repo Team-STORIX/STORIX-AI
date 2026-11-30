@@ -9,7 +9,7 @@ from elasticsearch import AsyncElasticsearch, ConnectionError, ConnectionTimeout
 
 from serving.catalog import Catalog
 from serving.config import Settings
-from serving.pipeline.query import ALIAS, build_query, shown_referent_query, title_queries
+from serving.pipeline.query import ALIAS, build_query, pick_title_hits, shown_referent_query, title_queries
 from serving.pipeline.search import SearchUnavailable
 from serving.pipeline.state import Candidate, SearchState
 
@@ -47,6 +47,7 @@ class EsCandidateFinder:
                 work_id = int(hit["_id"])
                 if work_id not in state.reference_work_ids:
                     state.reference_work_ids = (*state.reference_work_ids, work_id)
+        state.search_summary = self._summary(state)
         hits = await self._search(build_query(state, self._size))
         return [self._candidate(hit["_source"]) for hit in hits]
 
@@ -56,9 +57,29 @@ class EsCandidateFinder:
             for body in title_queries(title):
                 hits = await self._search(body)
                 if hits:
-                    found[title] = [int(hit["_id"]) for hit in hits]
+                    found[title] = pick_title_hits(hits)
                     break
         return found
+
+    def _summary(self, state: SearchState) -> str:
+        """답변 모델에 넘길 이번 검색 조건. 대화 전체에서 쌓인 단서를 사람이 읽는 말로."""
+        c = state.conditions
+        parts = []
+        if c.work_types:
+            parts.append("유형 " + ", ".join(self._label("works_type", t) for t in c.work_types))
+        if c.genres:
+            parts.append("장르 " + ", ".join(self._label("genre", g) for g in c.genres))
+        if c.platforms:
+            parts.append("플랫폼 " + ", ".join(self._label("platform", p) for p in c.platforms))
+        if c.keywords:
+            parts.append("찾는 소재 · 분위기 " + ", ".join(c.keywords))
+        if c.exclude_keywords:
+            parts.append("빼 달라고 한 것 " + ", ".join(c.exclude_keywords))
+        if c.reference_titles:
+            parts.append("예로 든 작품 " + ", ".join(c.reference_titles))
+        elif state.reference_work_ids:
+            parts.append("이전에 보여 준 작품 중 비슷하게 찾을 작품이 있음")
+        return " · ".join(parts)
 
     def _label(self, kind: str, name: str) -> str:
         try:

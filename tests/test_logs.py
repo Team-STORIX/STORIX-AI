@@ -85,7 +85,7 @@ class Answerer:
     def __init__(self, delay=0.0):
         self.delay = delay
 
-    async def stream(self, question, candidates, context, policy):
+    async def stream(self, question, candidates, context, policy, summary=""):
         await asyncio.sleep(self.delay)
         yield TextDelta("이 작품이에요")
         yield AnswerDone(picks=[], refused=False)

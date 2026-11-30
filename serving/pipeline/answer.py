@@ -81,9 +81,9 @@ class ClaudeAnswerer:
         self._settings = settings
 
     async def stream(self, question: str, candidates: list[Candidate], context: ChatContext,
-                     policy: SearchPolicy) -> AsyncIterator[TextDelta | AnswerDone]:
+                     policy: SearchPolicy, summary: str = "") -> AsyncIterator[TextDelta | AnswerDone]:
         messages = history_messages(context) + [
-            {"role": "user", "content": user_turn(question, candidates, context, policy)}
+            {"role": "user", "content": user_turn(question, candidates, context, policy, summary)}
         ]
         async with self._client.beta.messages.stream(
             model=self._settings.answer_model,
@@ -113,7 +113,7 @@ class ClaudeAnswerer:
 
 class Answerer(Protocol):
     def stream(self, question: str, candidates: list[Candidate], context: ChatContext,
-               policy: SearchPolicy) -> AsyncIterator[TextDelta | AnswerDone]: ...
+               policy: SearchPolicy, summary: str = "") -> AsyncIterator[TextDelta | AnswerDone]: ...
 
 
 def _same_title(title: str) -> str:
