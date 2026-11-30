@@ -70,6 +70,7 @@ def test_setup_logging_routes_uvicorn_to_root():
     assert logging.getLogger("uvicorn.access").propagate is True
     assert isinstance(logging.getLogger().handlers[0].formatter, JsonFormatter)
     assert logging.getLogger("anthropic").level == logging.WARNING
+    assert logging.getLogger("httpx2").level == logging.WARNING
 
 
 class Finder:

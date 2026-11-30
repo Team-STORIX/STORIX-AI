@@ -23,7 +23,7 @@ SEOUL = ZoneInfo("Asia/Seoul")  # BE logback timeZone 과 같게
 LEVELS = {"WARNING": "WARN", "CRITICAL": "ERROR", "FATAL": "ERROR"}
 
 # 우리 로그를 덮는 라이브러리 로그는 경고부터만
-QUIET_LOGGERS = ("httpx", "httpcore", "anthropic", "elastic_transport")
+QUIET_LOGGERS = ("httpx", "httpx2", "httpcore", "anthropic", "elastic_transport")
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
 

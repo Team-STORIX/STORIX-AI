@@ -154,6 +154,11 @@ async def _run(state: SearchState, extractor: ConditionExtractor, finder: Candid
         log.warning("Claude 호출 실패", exc_info=True)
         yield ErrorEvent(code=ErrorCode.LLM_UNAVAILABLE, message="답변 모델에 연결하지 못했어요")
         return
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        # API 키 · 권한 문제. 사용자 요청 탓이 아니라 서버 설정이라 연결 실패로 알리고 오류로 남긴다
+        log.exception("Claude API 키 · 권한 오류 (ANTHROPIC_API_KEY 확인)")
+        yield ErrorEvent(code=ErrorCode.LLM_UNAVAILABLE, message="답변 모델에 연결하지 못했어요")
+        return
     except anthropic.APIStatusError:
         log.exception("Claude 요청 거절")
         yield ErrorEvent(code=ErrorCode.INTERNAL, message="답변을 만들지 못했어요")
