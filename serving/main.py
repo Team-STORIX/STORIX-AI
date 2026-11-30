@@ -3,13 +3,14 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 
 import anthropic
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import StreamingResponse
 
 from schemas.search import SearchStreamRequest
-from serving.catalog import load_catalog
+from serving.catalog import get_catalog, load_catalog
 from serving.config import Settings, get_settings
 from serving.pipeline.answer import Answerer, ClaudeAnswerer
+from serving.pipeline.extract import ClaudeConditionExtractor, ConditionExtractor
 from serving.pipeline.run import run_search
 from serving.pipeline.search import CandidateFinder, NotReadyCandidateFinder
 from serving.security import require_internal_token
@@ -25,6 +26,10 @@ def get_anthropic_client() -> anthropic.AsyncAnthropic:
 def get_candidate_finder() -> CandidateFinder:
     # 검색(AI-07)이 붙으면 바꾼다
     return NotReadyCandidateFinder()
+
+
+def get_extractor(request: Request, settings: Settings = Depends(get_settings)) -> ConditionExtractor:
+    return ClaudeConditionExtractor(get_anthropic_client(), settings, get_catalog(request))
 
 
 def get_answerer(settings: Settings = Depends(get_settings)) -> Answerer:
@@ -53,10 +58,11 @@ def create_app() -> FastAPI:
     async def search_stream(
         request: SearchStreamRequest,
         settings: Settings = Depends(get_settings),
+        extractor: ConditionExtractor = Depends(get_extractor),
         finder: CandidateFinder = Depends(get_candidate_finder),
         answerer: Answerer = Depends(get_answerer),
     ) -> StreamingResponse:
-        events = run_search(request, finder, answerer, settings)
+        events = run_search(request, extractor, finder, answerer, settings)
         return StreamingResponse(
             sse_stream(events, settings.heartbeat_seconds),
             media_type="text/event-stream",

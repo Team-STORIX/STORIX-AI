@@ -25,6 +25,10 @@ def test_search_stream_requires_token(client):
 
 
 def test_search_stream_reports_search_not_ready(client):
+    from serving.main import get_extractor
+    from serving.pipeline.extract import NoConditionExtractor
+
+    client.app.dependency_overrides[get_extractor] = NoConditionExtractor
     body = {"chatId": 1, "messageId": 2, "userId": 3, "question": "로판", "policy": {"adultDefault": False, "adultVerified": False}}
     response = client.post("/internal/search/stream", json=body, headers={"X-Internal-Token": "test-token"})
 

@@ -17,6 +17,14 @@ class Settings(BaseSettings):
     answer_max_tokens: int = 4000
     answer_timeout_seconds: float = 40.0
 
+    # 조건 추출 (파이프라인 ①). 실패 · 시간 초과면 빈 조건으로 넘긴다
+    extract_model: str = "claude-haiku-5-5"
+    extract_effort: str = "low"
+    extract_max_tokens: int = 2000
+    extract_timeout_seconds: float = 10.0
+    # "아까 그거" 를 찾을 때 보는 최근 대화 턴 수 (Spring 은 25턴까지 넘긴다)
+    extract_history_turns: int = 10
+
     # 오래 조용하면 Spring · 프록시가 연결을 끊지 않게 주석 줄을 보낸다
     heartbeat_seconds: float = 15.0
 

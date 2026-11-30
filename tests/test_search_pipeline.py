@@ -9,6 +9,7 @@ from schemas.search import SearchPolicy, SearchStreamRequest
 from schemas.tools import RecommendClue, RecommendPick
 from serving.pipeline.answer import AnswerDone, TextDelta
 from serving.config import Settings
+from serving.pipeline.extract import NoConditionExtractor
 from serving.pipeline.run import run_search
 from serving.pipeline.search import NotReadyCandidateFinder
 from serving.pipeline.state import Candidate
@@ -25,6 +26,9 @@ class FixedFinder:
 
     async def find(self, request):
         return self.candidates
+
+    async def resolve_titles(self, titles):
+        return {}
 
 
 class FakeAnswerer:
@@ -43,12 +47,13 @@ def pick(work_id):
     return RecommendPick(work_id=work_id, reason="이유", matched_clues=[RecommendClue(text="로판", source="GENRE")])
 
 
-async def collect(finder, answerer):
-    return [event async for event in run_search(REQUEST, finder, answerer, SETTINGS)]
+async def collect(finder, answerer, extractor=None, request=REQUEST):
+    extractor = extractor or NoConditionExtractor()
+    return [event async for event in run_search(request, extractor, finder, answerer, SETTINGS)]
 
 
-def run(finder, answerer):
-    return asyncio.run(collect(finder, answerer))
+def run(finder, answerer, extractor=None, request=REQUEST):
+    return asyncio.run(collect(finder, answerer, extractor, request))
 
 
 def test_ok_flow_filters_outside_and_duplicate_picks():
