@@ -1,4 +1,4 @@
-"""질문 하나를 SSE 이벤트 흐름으로. ① extract → ②③ search → ⑦ answer 순서로 state 를 넘긴다.
+"""질문 하나를 SSE 이벤트 흐름으로. ① extract → 제목 찾기 → ②③ search → ⑦ answer 순서로 state 를 넘긴다.
 
 progress → token(여러 번) → works → done, 실패하면 error 로 끝난다."""
 
@@ -23,17 +23,20 @@ from schemas.events import (
 from schemas.search import SearchStreamRequest
 from serving.config import Settings
 from serving.pipeline.answer import AnswerDone, Answerer, TextDelta, to_recommended
-from serving.pipeline.extract import extract
-from serving.pipeline.search import CandidateFinder, SearchUnavailable, search
+from serving.pipeline.extract import ConditionExtractor, extract
+from serving.pipeline.search import CandidateFinder, SearchUnavailable, resolve_titles, search, work_not_found
 from serving.pipeline.state import SearchState
 
 log = logging.getLogger(__name__)
 
 NO_CANDIDATE_TEXT = "딱 맞는 작품을 못 찾았어요. 장르나 분위기, 기억나는 장면을 조금 더 알려 주시겠어요?"
+# 모델이 아니라 서버 고정 문구 (범위 밖 · 작품 없음은 LLM 답변을 만들지 않는다)
+OFF_TOPIC_TEXT = "저는 웹툰 · 웹소설 작품 찾기를 도와드려요. 찾고 싶은 작품의 장르나 줄거리, 기억나는 장면을 알려 주세요."
+WORK_NOT_FOUND_TEXT = "말씀하신 작품을 STORIX 에서 찾지 못했어요. 작품 추가를 요청해 주시면 확인해 볼게요."
 
 
-async def run_search(request: SearchStreamRequest, finder: CandidateFinder, answerer: Answerer,
-                     settings: Settings) -> AsyncIterator[SearchEvent]:
+async def run_search(request: SearchStreamRequest, extractor: ConditionExtractor, finder: CandidateFinder,
+                     answerer: Answerer, settings: Settings) -> AsyncIterator[SearchEvent]:
     started = time.monotonic()
 
     def elapsed_ms() -> int:
@@ -41,8 +44,24 @@ async def run_search(request: SearchStreamRequest, finder: CandidateFinder, answ
 
     state = SearchState(request=request)
     yield ProgressEvent(step=ProgressStep.SEARCHING, message="작품 찾는 중…")
-    state = await extract(state)
+    state = await extract(state, extractor)
+
+    def fixed(text: str, status: ResultStatus) -> list[SearchEvent]:
+        return [TokenEvent(text=text),
+                WorksEvent(recommended_works=[], candidate_work_ids=[], pipeline_version=settings.pipeline_version),
+                DoneEvent(status=status, usage=state.usage, elapsed_ms=elapsed_ms())]
+
+    if state.conditions.off_topic:
+        for event in fixed(OFF_TOPIC_TEXT, ResultStatus.OFF_TOPIC):
+            yield event
+        return
+
     try:
+        state = await resolve_titles(state, finder)
+        if work_not_found(state):
+            for event in fixed(WORK_NOT_FOUND_TEXT, ResultStatus.WORK_NOT_FOUND):
+                yield event
+            return
         state = await search(state, finder)
     except SearchUnavailable:
         yield ErrorEvent(code=ErrorCode.SEARCH_UNAVAILABLE, message="검색을 할 수 없어요")
@@ -50,9 +69,8 @@ async def run_search(request: SearchStreamRequest, finder: CandidateFinder, answ
 
     candidates = state.candidates
     if not candidates:
-        yield TokenEvent(text=NO_CANDIDATE_TEXT)
-        yield WorksEvent(recommended_works=[], candidate_work_ids=[], pipeline_version=settings.pipeline_version)
-        yield DoneEvent(status=ResultStatus.NO_RESULT, elapsed_ms=elapsed_ms())
+        for event in fixed(NO_CANDIDATE_TEXT, ResultStatus.NO_RESULT):
+            yield event
         return
 
     yield ProgressEvent(step=ProgressStep.FOUND, message=f"후보 {len(candidates)}개 찾음")
@@ -94,4 +112,4 @@ async def run_search(request: SearchStreamRequest, finder: CandidateFinder, answ
         status = ResultStatus.OK
     else:
         status = ResultStatus.NO_RESULT
-    yield DoneEvent(status=status, usage=done.usage, elapsed_ms=elapsed_ms())
+    yield DoneEvent(status=status, usage=state.usage + done.usage, elapsed_ms=elapsed_ms())

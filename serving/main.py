@@ -3,13 +3,14 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 
 import anthropic
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import StreamingResponse
 
 from schemas.search import SearchStreamRequest
 from serving.catalog import load_catalog
 from serving.config import Settings, get_settings
 from serving.pipeline.answer import Answerer, ClaudeAnswerer
+from serving.pipeline.extract import ClaudeConditionExtractor, ConditionExtractor
 from serving.pipeline.run import run_search
 from serving.pipeline.search import CandidateFinder, NotReadyCandidateFinder
 from serving.security import require_internal_token
@@ -27,6 +28,11 @@ def get_candidate_finder() -> CandidateFinder:
     return NotReadyCandidateFinder()
 
 
+def get_extractor(request: Request) -> ConditionExtractor:
+    # 시스템 프롬프트 · 출력 스키마는 catalog 로만 정해져서 기동 때 한 번 만든다
+    return request.app.state.extractor
+
+
 def get_answerer(settings: Settings = Depends(get_settings)) -> Answerer:
     return ClaudeAnswerer(get_anthropic_client(), settings)
 
@@ -35,6 +41,7 @@ def get_answerer(settings: Settings = Depends(get_settings)) -> Answerer:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 작품 enum 카탈로그. 못 받으면 기동 실패
     app.state.catalog = await load_catalog(get_settings())
+    app.state.extractor = ClaudeConditionExtractor(get_anthropic_client(), get_settings(), app.state.catalog)
     yield
 
 
@@ -53,10 +60,11 @@ def create_app() -> FastAPI:
     async def search_stream(
         request: SearchStreamRequest,
         settings: Settings = Depends(get_settings),
+        extractor: ConditionExtractor = Depends(get_extractor),
         finder: CandidateFinder = Depends(get_candidate_finder),
         answerer: Answerer = Depends(get_answerer),
     ) -> StreamingResponse:
-        events = run_search(request, finder, answerer, settings)
+        events = run_search(request, extractor, finder, answerer, settings)
         return StreamingResponse(
             sse_stream(events, settings.heartbeat_seconds),
             media_type="text/event-stream",

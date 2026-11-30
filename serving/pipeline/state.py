@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass, field
 
+from schemas.events import Usage
 from schemas.search import SearchStreamRequest
+from serving.pipeline.conditions import Conditions
 
 
 @dataclass(frozen=True)
@@ -21,7 +23,12 @@ class Candidate:
 @dataclass
 class SearchState:
     request: SearchStreamRequest
-    # ① 조건 추출 결과. AI-06 에서 형식을 정해 채운다
-    conditions: dict = field(default_factory=dict)
+    # ① 조건 추출 결과
+    conditions: Conditions = field(default_factory=Conditions)
+    # 질문에 나온 제목을 작품 DB 에서 찾은 결과 (target_titles · reference_titles → 작품 ID)
+    target_work_ids: tuple[int, ...] = ()
+    reference_work_ids: tuple[int, ...] = ()
     # ②③ 검색 결과
     candidates: list[Candidate] = field(default_factory=list)
+    # 모델 호출마다 하나. done 이벤트에 그대로 싣는다
+    usage: list[Usage] = field(default_factory=list)

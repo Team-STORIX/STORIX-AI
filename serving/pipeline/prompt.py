@@ -38,12 +38,16 @@ def _candidate_line(candidate: Candidate) -> str:
             f"태그 {tags}\n  {candidate.description.strip()}")
 
 
+def conditions_line(context: ChatContext) -> list[str]:
+    """사용자가 붙인 조건 한 줄. 조건 추출 · 답변 프롬프트가 같이 쓴다."""
+    return ["", f"[사용자가 붙인 조건] {' / '.join(context.conditions)}"] if context.conditions else []
+
+
 def user_turn(question: str, candidates: list[Candidate], context: ChatContext, policy: SearchPolicy) -> str:
     lines = ["[후보 작품]", *(_candidate_line(c) for c in candidates)]
     if context.shown_work_ids:
         lines += ["", f"[이미 보여 준 작품] {', '.join(map(str, context.shown_work_ids))} — 다시 추천하지 마"]
-    if context.conditions:
-        lines += ["", f"[사용자가 붙인 조건] {' / '.join(context.conditions)}"]
+    lines += conditions_line(context)
     if not policy.adult_verified:
         lines += ["", "[정책] 사용자는 성인 인증 전이라 19금 작품 표지가 가려져 보인다. "
                       "19금 작품 표지를 보여 달라거나 묘사해 달라고 하면 성인 인증 후 볼 수 있다고만 안내하고, "
