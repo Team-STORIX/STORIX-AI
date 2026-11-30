@@ -118,14 +118,17 @@ def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int]) -> 
         adult = Adult(data.get("adult", Adult.UNSPECIFIED))
     except ValueError:
         adult = Adult.UNSPECIFIED
+    keywords = _texts(data.get("keywords"))
+    # 같은 말이 찾는 말 · 빼는 말 둘 다에 있으면 모델이 헷갈린 것. 빼는 쪽을 버린다 (태그 must_not 은 후보를 크게 줄여서)
+    exclude_keywords = tuple(k for k in _texts(data.get("exclude_keywords")) if k not in keywords)
     return Conditions(
         off_topic=data.get("off_topic") is True,
         work_types=_known(data.get("work_types"), set(catalog.names("works_type"))),
         genres=_known(data.get("genres"), set(catalog.names("genre"))),
         platforms=_known(data.get("platforms"), set(catalog.names("platform"))),
         adult=adult,
-        keywords=_texts(data.get("keywords")),
-        exclude_keywords=_texts(data.get("exclude_keywords")),
+        keywords=keywords,
+        exclude_keywords=exclude_keywords,
         reference_work_ids=_ids(data.get("reference_work_ids"), shown_work_ids),
         exclude_work_ids=_ids(data.get("exclude_work_ids"), shown_work_ids),
         refers_to_shown=data.get("refers_to_shown") is True and bool(shown_work_ids),

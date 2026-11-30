@@ -103,6 +103,11 @@ def test_parse_adult(value, expected):
     assert parse_conditions(output(adult=value), CATALOG, set()).stated_adult is expected
 
 
+def test_same_word_in_keywords_and_exclude_keeps_keyword():
+    conditions = parse_conditions(output(keywords=["육아"], exclude_keywords=["육아", "피폐"]), CATALOG, set())
+    assert conditions.keywords == ("육아",) and conditions.exclude_keywords == ("피폐",)
+
+
 def test_refers_to_shown_needs_shown_works():
     assert parse_conditions(output(refers_to_shown=True), CATALOG, {101}).refers_to_shown is True
     assert parse_conditions(output(refers_to_shown=True), CATALOG, set()).refers_to_shown is False
@@ -189,8 +194,9 @@ def test_extract_request_shape():
     assert call["output_config"]["format"] == {"type": "json_schema", "schema": output_schema(CATALOG)}
     # 마지막은 user 턴 (prefill 없음), 질문은 user 메시지에만
     assert [m["role"] for m in call["messages"]] == ["user"]
-    assert "피폐한 거 말고" in call["messages"][0]["content"]
-    assert "피폐한 거 말고" not in call["system"][0]["text"]
+    question = "아까 두 번째 거랑 비슷한데 피폐한 거 말고"
+    assert question in call["messages"][0]["content"]
+    assert question not in call["system"][0]["text"]
 
 
 def test_extract_refusal_is_off_topic():
