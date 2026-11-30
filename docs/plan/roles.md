@@ -39,13 +39,13 @@
 | AI-02 | `schemas/` 요청 · 응답 · SSE · 색인 결과 · 채점 결과 형식. 채점 형식은 이채연과 같이 | 0단계 | 이수아 | - | ✅ [#2](https://github.com/Team-STORIX/STORIX-AI/pull/2) · [#4](https://github.com/Team-STORIX/STORIX-AI/pull/4) · [#24](https://github.com/Team-STORIX/STORIX-AI/pull/24) 19금 정책값 나누기 |
 | AI-03a | 임베딩 모델 후보 2~3개 비교 (한국어 품질 · 메모리 · 속도) | 0단계 | 이채연 | EV-01a | |
 | AI-03b | 임베딩 모델 경량화 (양자화 · ONNX 등), 서버 메모리 · 속도 측정. 서버 4GB 안에서 질문 임베딩 | 1단계 | 이채연 | AI-03a | |
-| AI-04a | `works_ai` ES 매핑. 1차: 필터 필드(값은 enum 이름, 이름은 AI-02 와 맞춤) · nori 텍스트 필드. 2차: 벡터 필드 추가 (차원 · 유사도는 임베딩 모델이 정함) | 1단계 | 이수아 | 2차만 AI-03a | 🟡 1차 |
+| AI-04a | `works_ai` ES 매핑. 1차: 필터 필드(값은 enum 이름, 이름은 AI-02 와 맞춤) · nori 텍스트 필드. 2차: 벡터 필드 추가 (차원 · 유사도는 임베딩 모델이 정함) | 1단계 | 이수아 | 2차만 AI-03a | ✅ 1차 [#44](https://github.com/Team-STORIX/STORIX-AI/pull/44) |
 | AI-04b | 작품 DB → embed_text 규칙 (설명 · 태그 · 장르 조합) | 1단계 | 이채연 | AI-03a | |
-| AI-04c | 전체 색인 스크립트. 1차: 작품 덤프 → 텍스트 · 필터 필드 적재 (벡터 없이). 2차: embed_text → 벡터 적재. 덤프의 한글 enum 은 `catalog.resolve` 로 이름으로 | 1단계 | 이수아 | AI-04a (2차는 AI-03a · 04b) | 🟡 1차 |
+| AI-04c | 전체 색인 스크립트. 1차: 작품 덤프 → 텍스트 · 필터 필드 적재 (벡터 없이). 2차: embed_text → 벡터 적재. 덤프의 한글 enum 은 `catalog.resolve` 로 이름으로 | 1단계 | 이수아 | AI-04a (2차는 AI-03a · 04b) | ✅ 1차 [#51](https://github.com/Team-STORIX/STORIX-AI/pull/51), dev 색인 |
 | AI-05 | 증분 색인 · 삭제 API (`/internal/index/works`). 색인 로직은 AI-04c 함수 호출 | 1단계 | 이수아 | AI-04c | |
-| AI-06 | ① 조건 추출: Haiku tool use 로 작품 유형 · 장르 · 플랫폼 · 범위 밖 · 특정 작품 여부. 범위 밖은 `OFF_TOPIC`, 말한 작품이 DB 에 없으면 `WORK_NOT_FOUND` 와 고정 문구. enum 은 `catalog` 에서 | 1단계 | 이수아 | AI-02 | 🟡 추출 · 분기 (제목 찾기는 AI-07b) |
-| AI-07a | ② 필터 (19금 · 유형 · 플랫폼 · 서재). 19금은 질문 조건 먼저, 없으면 Spring 이 넘긴 설정값. 서재는 Spring 값만 | 1단계 | 이수아 | AI-04a | 🟡 필터 만들기 (검색 연결은 AI-07b) |
-| AI-07b | ③ 검색 쿼리. 1차: 키워드(BM25) + 필터. 2차: 벡터(kNN) + RRF 로 하이브리드. 결과 `Candidate` 에 ES 의 platforms 채움 | 1단계 | 이수아 | AI-04c | 🟡 1차 |
+| AI-06 | ① 조건 추출: Haiku structured outputs 로 작품 유형 · 장르 · 플랫폼 · 범위 밖 · 특정 작품 여부. 범위 밖은 `OFF_TOPIC`, 말한 작품이 DB 에 없으면 `WORK_NOT_FOUND` 와 고정 문구. enum 은 `catalog` 에서 | 1단계 | 이수아 | AI-02 | ✅ [#46](https://github.com/Team-STORIX/STORIX-AI/pull/46) · [#59](https://github.com/Team-STORIX/STORIX-AI/pull/59). 속도 [#60](https://github.com/Team-STORIX/STORIX-AI/issues/60) |
+| AI-07a | ② 필터 (19금 · 유형 · 플랫폼 · 서재). 19금은 질문 조건 먼저, 없으면 Spring 이 넘긴 설정값. 서재는 Spring 값만 | 1단계 | 이수아 | AI-04a | ✅ [#49](https://github.com/Team-STORIX/STORIX-AI/pull/49) |
+| AI-07b | ③ 검색 쿼리. 1차: 키워드(BM25) + 필터. 2차: 벡터(kNN) + RRF 로 하이브리드. 결과 `Candidate` 에 ES 의 platforms 채움 | 1단계 | 이수아 | AI-04c | ✅ 1차 [#55](https://github.com/Team-STORIX/STORIX-AI/pull/55), dev 에서 질문 → 추천 확인 |
 | AI-08a | ⑦ Sonnet 스트리밍 호출, 도구 입력 조각 모으기 · 파싱, 끊김 · 타임아웃 처리 | 1단계 | 이수아 | AI-02 | ✅ [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) |
 | AI-08b | ⑦ 5개 고르는 규칙, `recommend_works` 도구 스키마(작품 ID · 추천 이유 · 일치 단서), 답변 품질. 스키마는 같이, 규칙 · 품질은 이채연 | 1단계 | 이채연 · 이수아 | AI-07b · AI-09a | 🟡 [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) 도구 스키마 초안 |
 | AI-09a | 프롬프트 `system.md` · `examples.md` · `user_turn.jinja`, ~해요체 | 0단계 | 이채연 | - | |

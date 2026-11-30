@@ -71,7 +71,8 @@ def parse_picks(final: anthropic.types.beta.BetaMessage) -> list[RecommendPick]:
 def usage_of(final: anthropic.types.beta.BetaMessage) -> list[Usage]:
     u = final.usage
     return [Usage(model=final.model, input_tokens=u.input_tokens, output_tokens=u.output_tokens,
-                  cache_read_tokens=u.cache_read_input_tokens or 0)]
+                  cache_read_tokens=u.cache_read_input_tokens or 0,
+                  cache_write_tokens=u.cache_creation_input_tokens or 0)]
 
 
 class ClaudeAnswerer:

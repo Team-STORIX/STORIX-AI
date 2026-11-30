@@ -48,6 +48,7 @@ class Usage(ContractModel):
     input_tokens: int
     output_tokens: int
     cache_read_tokens: int = 0
+    cache_write_tokens: int = Field(default=0, description="캐시에 새로 쓴 입력 토큰. 일반 입력의 1.25배 가격 (5분 캐시)")
 
 
 class ProgressEvent(ContractModel):
@@ -81,6 +82,7 @@ class ErrorEvent(ContractModel):
     event: Literal["error"] = "error"
     code: ErrorCode
     message: str
+    usage: list[Usage] = Field(default_factory=list, description="오류 전까지 끝난 모델 호출 (예: 조건 추출). 끊긴 호출은 알 수 없어 빠짐")
 
 
 SearchEvent = Annotated[
