@@ -1,6 +1,9 @@
-"""로그 설정. 한 줄 = JSON 하나를 stdout 으로 (BE logback JSON 과 같은 방식, 나중에 Loki 로 모은다).
+"""로그 설정. 한 줄 = JSON 하나를 stdout 으로. 각 서버의 Grafana Alloy 가 컨테이너(storix-ai) stdout 을 읽어 Loki 로 보낸다.
 
-- 요청마다 `bind(message_id=…, chat_id=…)` 로 묶으면 그 요청 안의 모든 로그에 붙는다 (contextvars)
+필드 이름은 BE logback(LogstashEncoder) 과 같다: @timestamp · message · logger_name · level · stack_trace · app.
+level 값은 BE 와 같은 대문자(INFO · WARN · ERROR). Alloy 가 이 키로 Loki level 라벨을 만들어 BE 와 같은 쿼리 · 알림이 된다.
+
+- 요청마다 `bind(messageId=…, chatId=…, traceId=…)` 로 묶으면 그 요청 안의 모든 로그에 붙는다 (contextvars)
 - 로그에 따로 붙일 값은 `log.info("…", extra={"fields": {...}})`
 - 질문 원문 · 대화 글은 남기지 않는다 (사용자가 쓴 글). 길이 · enum 값 · 건수만
 """
@@ -9,9 +12,15 @@ import json
 import logging
 import sys
 from contextvars import ContextVar
-from datetime import UTC, datetime
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 _context: ContextVar[dict] = ContextVar("log_context", default={})
+
+APP = "storix-ai"
+SEOUL = ZoneInfo("Asia/Seoul")  # BE logback timeZone 과 같게
+# Python 레벨 이름 → BE(logback) 레벨 이름
+LEVELS = {"WARNING": "WARN", "CRITICAL": "ERROR", "FATAL": "ERROR"}
 
 # 우리 로그를 덮는 라이브러리 로그는 경고부터만
 QUIET_LOGGERS = ("httpx", "httpcore", "anthropic", "elastic_transport")
@@ -30,17 +39,18 @@ def bound() -> dict:
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         data = {
-            "ts": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
-            "level": record.levelname,
-            "logger": record.name,
-            "msg": record.getMessage(),
+            "@timestamp": datetime.fromtimestamp(record.created, SEOUL).isoformat(timespec="milliseconds"),
+            "level": LEVELS.get(record.levelname, record.levelname),
+            "logger_name": record.name,
+            "message": record.getMessage(),
+            "app": APP,
             **_context.get(),
         }
         fields = getattr(record, "fields", None)
         if isinstance(fields, dict):
             data.update(fields)
         if record.exc_info:
-            data["error"] = self.formatException(record.exc_info)
+            data["stack_trace"] = self.formatException(record.exc_info)
         return json.dumps(data, ensure_ascii=False, default=str)
 
 

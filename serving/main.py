@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 
 import anthropic
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Header, Request
 from fastapi.responses import StreamingResponse
 
 from schemas.search import SearchStreamRequest
@@ -66,9 +66,11 @@ def create_app() -> FastAPI:
         extractor: ConditionExtractor = Depends(get_extractor),
         finder: CandidateFinder = Depends(get_candidate_finder),
         answerer: Answerer = Depends(get_answerer),
+        trace_id: str | None = Header(default=None, alias="X-Trace-Id", max_length=128),
     ) -> StreamingResponse:
-        # 이 요청 안의 로그(조건 추출 · 답변 · SSE)에 같이 붙는다. Spring 로그와 messageId 로 이어 본다
-        bind(message_id=request.message_id, chat_id=request.chat_id, pipeline_version=settings.pipeline_version)
+        # 이 요청 안의 로그(조건 추출 · 답변 · SSE)에 같이 붙는다. BE MDC 와 같은 키라 traceId · messageId 로 Spring 로그와 이어 본다
+        bind(traceId=trace_id, messageId=request.message_id, chatId=request.chat_id,
+             pipelineVersion=settings.pipeline_version)
         events = run_search(request, extractor, finder, answerer, settings)
         return StreamingResponse(
             sse_stream(events, settings.heartbeat_seconds),

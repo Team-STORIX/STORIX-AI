@@ -38,7 +38,7 @@ def test_json_line_has_context_fields_and_error():
     handler = capture("test.logs")
 
     def emit():
-        bind(message_id=2, chat_id=1, skip=None)
+        bind(messageId=2, chatId=1, skip=None)
         try:
             raise RuntimeError("터짐")
         except RuntimeError:
@@ -46,15 +46,22 @@ def test_json_line_has_context_fields_and_error():
 
     contextvars.copy_context().run(emit)
     line = handler.lines[-1]
-    assert line["msg"] == "실패" and line["level"] == "ERROR" and line["logger"] == "test.logs"
-    assert line["message_id"] == 2 and line["chat_id"] == 1 and "skip" not in line
+    assert line["message"] == "실패" and line["level"] == "ERROR" and line["logger_name"] == "test.logs"
+    assert line["app"] == "storix-ai" and line["@timestamp"].endswith("+09:00")
+    assert line["messageId"] == 2 and line["chatId"] == 1 and "skip" not in line
     assert line["stage"] == "extract"
-    assert "RuntimeError: 터짐" in line["error"]
+    assert "RuntimeError: 터짐" in line["stack_trace"]
+
+
+def test_warning_level_uses_be_name():
+    handler = capture("test.logs")
+    logging.getLogger("test.logs").warning("경고")
+    assert handler.lines[-1]["level"] == "WARN"
 
 
 def test_bind_does_not_leak_between_contexts():
-    contextvars.copy_context().run(bind, message_id=1)
-    assert "message_id" not in bound()
+    contextvars.copy_context().run(bind, messageId=1)
+    assert "messageId" not in bound()
 
 
 def test_setup_logging_routes_uvicorn_to_root():
@@ -88,7 +95,7 @@ REQUEST = SearchStreamRequest(chat_id=1, message_id=2, user_id=3, question=QUEST
 
 
 def summary(handler: Capture) -> dict:
-    return next(line for line in handler.lines if line["msg"] == "search finished")
+    return next(line for line in handler.lines if line["message"] == "search finished")
 
 
 def test_summary_log_has_stages_and_no_question_text():
@@ -101,8 +108,8 @@ def test_summary_log_has_stages_and_no_question_text():
     asyncio.run(go())
     line = summary(handler)
     assert line["status"] == "NO_RESULT" and line["candidates"] == 1 and line["recommended"] == 0
-    assert {"extract", "resolve_titles", "search", "answer_first_token", "answer"} <= set(line["stage_ms"])
-    assert line["question_len"] == len(QUESTION)
+    assert {"extract", "resolveTitles", "search", "answerFirstToken", "answer"} <= set(line["stageMs"])
+    assert line["questionLength"] == len(QUESTION)
     assert QUESTION not in json.dumps(line, ensure_ascii=False)
 
 

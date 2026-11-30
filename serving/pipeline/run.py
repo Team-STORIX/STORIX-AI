@@ -52,25 +52,25 @@ def summary_fields(state: SearchState, last: SearchEvent | None, works: int, tim
     if isinstance(last, DoneEvent):
         result = {"status": last.status.value}
     elif isinstance(last, ErrorEvent):
-        result = {"status": "ERROR", "error_code": last.code.value}
+        result = {"status": "ERROR", "errorCode": last.code.value}
     else:
         result = {"status": "CANCELLED"}  # Spring 이 끊었거나 중간에 멈춤
     return {
         **result,
-        "elapsed_ms": elapsed_ms,
-        "stage_ms": timings,
-        "question_len": len(state.request.question),
-        "history_turns": len(state.request.context.turns),
+        "elapsedMs": elapsed_ms,
+        "stageMs": timings,
+        "questionLength": len(state.request.question),
+        "historyTurns": len(state.request.context.turns),
         "conditions": {
-            "off_topic": c.off_topic, "work_types": list(c.work_types), "genres": list(c.genres),
+            "offTopic": c.off_topic, "workTypes": list(c.work_types), "genres": list(c.genres),
             "platforms": list(c.platforms), "adult": c.adult.value, "keywords": len(c.keywords),
-            "exclude_keywords": len(c.exclude_keywords), "reference_works": len(state.reference_work_ids),
-            "exclude_works": len(c.exclude_work_ids), "refers_to_shown": c.refers_to_shown,
-            "target_titles": len(c.target_titles), "target_found": len(state.target_work_ids),
+            "excludeKeywords": len(c.exclude_keywords), "referenceWorks": len(state.reference_work_ids),
+            "excludeWorks": len(c.exclude_work_ids), "refersToShown": c.refers_to_shown,
+            "targetTitles": len(c.target_titles), "targetFound": len(state.target_work_ids),
         },
         "candidates": len(state.candidates),
         "recommended": works,
-        "usage": [u.model_dump(mode="json") for u in state.usage],
+        "usage": [u.model_dump(mode="json", by_alias=True) for u in state.usage],
     }
 
 
@@ -116,7 +116,7 @@ async def _run(state: SearchState, extractor: ConditionExtractor, finder: Candid
         return
 
     try:
-        with timed(timings, "resolve_titles"):
+        with timed(timings, "resolveTitles"):
             state = await resolve_titles(state, finder)
         if work_not_found(state):
             for event in fixed(WORK_NOT_FOUND_TEXT, ResultStatus.WORK_NOT_FOUND):
@@ -142,7 +142,7 @@ async def _run(state: SearchState, extractor: ConditionExtractor, finder: Candid
             async for item in answerer.stream(request.question, candidates, request.context, request.policy):
                 if isinstance(item, TextDelta):
                     # 답변 첫 글자까지 시간 (사용자가 기다리는 시간)
-                    timings.setdefault("answer_first_token", int((time.monotonic() - answer_started) * 1000))
+                    timings.setdefault("answerFirstToken", int((time.monotonic() - answer_started) * 1000))
                     yield TokenEvent(text=item.text)
                 else:
                     done = item
