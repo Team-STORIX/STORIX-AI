@@ -115,16 +115,20 @@ VLM 이 표지를 보고 뽑는 라벨 예시
 
 적재
 
-```python
-from elasticsearch import Elasticsearch, helpers
+1차(벡터 없이)는 `indexing/full_index.py`. 작품 덤프 한 줄을 `IndexWork` 로 바꿔 `works_ai_<버전>` 에 넣는다
 
-es = Elasticsearch(ES_URL)
-actions = (
-    {"_index": "works_ai_v1", "_id": w["work_id"], "_source": {**w, "text_vector": vec.tolist()}}
-    for w, vec in zip(works, vectors)
-)
-helpers.bulk(es, actions, chunk_size=500)
-```
+| 덤프 | 색인 | 변환 |
+| --- | --- | --- |
+| `workId` | `work_id` (`_id` 도 같음) | |
+| `title` · `nicknames` · `description` · `hashtags` | `title` · `nicknames` · `description` · `tags` | 앞뒤 공백 · 중복 제거 |
+| `originalAuthor` · `author` · `artistName` | `authors` | `, ` 로 나눠 이름 단위 중복 제거. 표지 일러스트(`illustrator`)는 뺀다 |
+| `genre` · `worksType` (한글) | `genres` · `work_type` (이름) | `catalog.resolve` |
+| `platforms` (이름) | `platforms` | `catalog.resolve` 로 확인 |
+| `ageClassification` (한글) | `adult` | `catalog.is_adult` |
+
+- 카탈로그와 안 맞는 값(모르는 장르 · 유형 · 연령가 · 플랫폼)은 건너뛰고 이유별 건수를 보여 준다. 한글 그대로 넣으면 필터가 조용히 0건이 되기 때문
+- 다 넣은 뒤 ES 건수가 넣은 수와 같고 실패가 없을 때만 별칭을 옮긴다. 아니면 기존 인덱스가 그대로 검색된다
+- 이전 인덱스는 지우지 않는다 (되돌릴 때 별칭만 다시 옮김)
 
 검색
 

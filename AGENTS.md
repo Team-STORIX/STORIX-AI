@@ -22,6 +22,7 @@ Claude Code · Codex 같은 AI 도구가 같이 읽는 규칙 원본이다. `CLA
 | 테스트 | `uv run pytest` |
 | 계약 JSON Schema 다시 만들기 | `uv run python -m schemas.export` |
 | 작품 덤프 받기 · 보기 | 스킬 `works-fetch` (`hub/scripts/works-fetch.sh` · `works-open.sh`). 데이터는 레포 밖 `~/storix-data` |
+| 전체 색인 (벡터 없이) | `uv run python -m indexing.full_index --dump ~/storix-data/works/prod/<팩>/works.jsonl --es <ES 주소> --catalog-file <카탈로그 JSON>`. 새 인덱스를 채우고 건수가 맞을 때만 별칭 `works_ai` 를 옮긴다 |
 | 모듈 구조 검사 | `uv run lint-imports` (규칙은 `pyproject.toml` 의 `[tool.importlinter]`) |
 | 로컬 서버 | `cp .env.example .env` 후 토큰을 채우고 `uv run uvicorn serving.main:app --reload --port 8090` |
 | 이미지 빌드 · 실행 | `docker build -t storix-ai .` → `docker run --env-file .env -p 8090:8090 storix-ai` |
