@@ -93,6 +93,7 @@ class ClaudeAnswerer:
             # Sonnet 5.5 는 도구 강제 지정이 안 돼서 auto + 프롬프트 지시. 안 부르면 추천 없음으로 본다
             tool_choice={"type": "auto"},
             output_config={"effort": self._settings.answer_effort},
+            thinking={"type": self._settings.answer_thinking},
             betas=[FALLBACK_BETA],
             fallbacks="default",
             messages=messages,
@@ -100,6 +101,10 @@ class ClaudeAnswerer:
             async for event in stream:
                 if event.type == "text" and event.text:
                     yield TextDelta(event.text)
+                elif (event.type == "content_block_delta" and event.delta.type == "thinking_delta"
+                      and event.delta.thinking):
+                    # between_tools: 도구 앞에 쓴 답변 글이 thinking 블록으로 온다. 사용자에게 보여 줄 글이다
+                    yield TextDelta(event.delta.thinking)
             final = await stream.get_final_message()
 
         yield AnswerDone(picks=parse_picks(final), refused=final.stop_reason == "refusal", usage=usage_of(final))

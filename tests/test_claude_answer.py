@@ -97,6 +97,7 @@ def test_stream_yields_text_then_done_and_sends_expected_request():
 
     kwargs = client.kwargs
     assert kwargs["model"] == "claude-sonnet-5-5"
+    assert kwargs["thinking"] == {"type": "between_tools"}
     assert kwargs["fallbacks"] == "default" and kwargs["betas"] == [FALLBACK_BETA]
     assert kwargs["tool_choice"] == {"type": "auto"}
     assert kwargs["output_config"] == {"effort": "low"}
@@ -105,3 +106,24 @@ def test_stream_yields_text_then_done_and_sends_expected_request():
     assert kwargs["messages"][-1]["role"] == "user"
     assert "workId=3" in kwargs["messages"][-1]["content"]
     assert "성인 인증 전" in kwargs["messages"][-1]["content"]
+
+
+def test_thinking_deltas_before_tool_are_answer_text():
+    # Sonnet 5.5 between_tools: 도구 앞 글이 thinking 블록으로 온다
+    def delta(kind, **kw):
+        return SimpleNamespace(type="content_block_delta", delta=SimpleNamespace(type=kind, **kw))
+
+    events = [delta("thinking_delta", thinking="밝은 육아물 "), delta("thinking_delta", thinking=""),
+              delta("signature_delta", signature="sig"), delta("thinking_delta", thinking="골랐어요."),
+              SimpleNamespace(type="input_json", partial_json="{")]
+    client = FakeClient(FakeStream(events, message(tool_input=VALID)))
+    answerer = ClaudeAnswerer(client, Settings(internal_token="t"))
+
+    async def collect():
+        return [item async for item in answerer.stream(
+            "q", [Candidate(work_id=3, title="작품", works_type="WEBTOON")],
+            ChatContext(), SearchPolicy(adult_default=False, adult_verified=False))]
+
+    items = asyncio.run(collect())
+    assert items[:2] == [TextDelta("밝은 육아물 "), TextDelta("골랐어요.")]
+    assert isinstance(items[-1], AnswerDone)

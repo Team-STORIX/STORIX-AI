@@ -184,6 +184,7 @@ def test_extract_request_shape():
     assert call["model"] == SETTINGS.extract_model
     assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert call["output_config"]["effort"] == SETTINGS.extract_effort
+    assert call["thinking"] == {"type": "disabled"}
     assert call["output_config"]["format"] == {"type": "json_schema", "schema": output_schema(CATALOG)}
     # 마지막은 user 턴 (prefill 없음), 질문은 user 메시지에만
     assert [m["role"] for m in call["messages"]] == ["user"]

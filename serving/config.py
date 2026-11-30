@@ -17,12 +17,17 @@ class Settings(BaseSettings):
     # 답변 (파이프라인 ⑦). Claude 키는 SDK 기본값대로 ANTHROPIC_API_KEY 에서 읽는다
     answer_model: str = "claude-sonnet-5-5"
     answer_effort: str = "low"
+    # Sonnet 5.5 는 도구 부르기 전에 쓴 글을 thinking 블록으로 돌려준다 (기본은 빈칸).
+    # between_tools 면 깊은 생각 없이, 그 글이 내용째 온다 → 답변 토큰으로 흘려보낸다. effort high 이하에서만 된다
+    answer_thinking: str = "between_tools"
     answer_max_tokens: int = 4000
     answer_timeout_seconds: float = 40.0
 
     # 조건 추출 (파이프라인 ①). 실패 · 시간 초과면 빈 조건으로 넘긴다
     extract_model: str = "claude-haiku-5-5"
     extract_effort: str = "low"
+    # JSON 칸 채우기라 깊은 생각이 필요 없다. 끄면 빨라진다 (Haiku 5.5 는 effort high 이하에서 끌 수 있음)
+    extract_thinking: str = "disabled"
     extract_max_tokens: int = 2000
     extract_timeout_seconds: float = 10.0
     # "아까 그거" 를 찾을 때 보는 최근 대화 턴 수 (Spring 은 25턴까지 넘긴다)
