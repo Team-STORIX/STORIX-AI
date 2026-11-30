@@ -113,6 +113,7 @@ def _response(status):
 @pytest.mark.parametrize("error, code", [
     (anthropic.RateLimitError("rate", response=_response(429), body=None), ErrorCode.LLM_UNAVAILABLE),
     (anthropic.InternalServerError("down", response=_response(529), body=None), ErrorCode.LLM_UNAVAILABLE),
+    (anthropic.AuthenticationError("key", response=_response(401), body=None), ErrorCode.LLM_UNAVAILABLE),
     (anthropic.BadRequestError("bad", response=_response(400), body=None), ErrorCode.INTERNAL),
     (ValueError("깨진 JSON"), ErrorCode.INTERNAL),
 ])
