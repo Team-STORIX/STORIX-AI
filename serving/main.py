@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 
 from schemas.search import SearchStreamRequest
 from serving.catalog import load_catalog
+from serving.logs import bind, setup_logging
 from serving.config import Settings, get_settings
 from serving.pipeline.answer import Answerer, ClaudeAnswerer
 from serving.pipeline.extract import ClaudeConditionExtractor, ConditionExtractor
@@ -46,6 +47,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
+    settings = get_settings()
+    setup_logging(settings.log_level, settings.log_json)
     app = FastAPI(title="STORIX-AI", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.get("/health")
@@ -64,6 +67,8 @@ def create_app() -> FastAPI:
         finder: CandidateFinder = Depends(get_candidate_finder),
         answerer: Answerer = Depends(get_answerer),
     ) -> StreamingResponse:
+        # 이 요청 안의 로그(조건 추출 · 답변 · SSE)에 같이 붙는다. Spring 로그와 messageId 로 이어 본다
+        bind(message_id=request.message_id, chat_id=request.chat_id, pipeline_version=settings.pipeline_version)
         events = run_search(request, extractor, finder, answerer, settings)
         return StreamingResponse(
             sse_stream(events, settings.heartbeat_seconds),

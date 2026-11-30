@@ -117,6 +117,10 @@ class ClaudeConditionExtractor:
         except (TimeoutError, anthropic.APIError):
             log.warning("조건 추출 실패, 빈 조건으로 진행", exc_info=True)
             return ExtractResult()
+        except Exception:
+            # 인증 정보 없음 같은 SDK 오류도 질문을 막지 않는다
+            log.exception("조건 추출 호출 오류, 빈 조건으로 진행")
+            return ExtractResult()
         try:
             return self._result(message, context, limit)
         except Exception:

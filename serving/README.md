@@ -8,6 +8,7 @@
 | `config.py` | 환경변수 `STORIX_AI_*` 를 설정 클래스로 |
 | `security.py` | `/internal/**` 서비스 토큰 확인 |
 | `catalog.py` | 작품 enum 카탈로그. 기동 때 BE 에서 받아 `app.state.catalog` 에 둔다. enum 값은 여기서만 가져온다 |
+| `logs.py` | JSON 한 줄 로그, 요청마다 `messageId` · `chatId` 붙이기 (`bind`). uvicorn 로그도 같은 형식 |
 | `sse.py` | SearchEvent → SSE 프레임, heartbeat |
 | `pipeline/state.py` | 단계 사이에 넘기는 `SearchState` (요청 · 조건 · 후보 · 모델 사용량), `Candidate` |
 | `pipeline/conditions.py` | ① 조건 칸(`Conditions`), 출력 JSON Schema (catalog 로 만듦), 모델 출력 검증 |
@@ -17,5 +18,7 @@
 | `pipeline/answer.py` | ⑦ Sonnet 스트리밍 답변, `recommend_works` 검증, 후보 밖 작품 거르기 |
 | `pipeline/prompt.py` | 시스템 프롬프트 · 도구 · 질문 턴 (AI-09a 에서 `prompts/` 로) |
 | `pipeline/run.py` | 순서 정의: extract → 제목 찾기 → search → answer. 범위 밖 · 작품 없음은 고정 문구로 끝냄 |
+
+질문 하나가 끝나면(끊겨도) `search finished` 요약 로그 한 줄: 상태, 단계별 시간(`stage_ms`: 조건 추출 · 제목 찾기 · 검색 · 답변 첫 글자 · 답변), 조건 enum 값 · 건수, 후보 · 추천 수, 모델 사용량. 질문 원문 · 키워드 글자는 남기지 않는다
 
 단계 함수는 `state` 를 받아 자기 칸을 채워 돌려준다. 새 단계는 `pipeline/` 에 파일을 하나 만들고 `run.py` 순서에 끼운다
