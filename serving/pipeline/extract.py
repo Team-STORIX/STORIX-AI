@@ -106,6 +106,7 @@ class ClaudeConditionExtractor:
                     model=self._settings.extract_model,
                     max_tokens=self._settings.extract_max_tokens,
                     system=[{"type": "text", "text": self._system, "cache_control": {"type": "ephemeral"}}],
+                    thinking={"type": self._settings.extract_thinking},
                     output_config={"effort": self._settings.extract_effort,
                                    "format": {"type": "json_schema", "schema": self._schema}},
                     messages=[{"role": "user", "content": user_message(question, context, limit)}],
