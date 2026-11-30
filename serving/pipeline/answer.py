@@ -63,7 +63,7 @@ def parse_picks(final: anthropic.types.beta.BetaMessage) -> list[RecommendPick]:
             try:
                 return list(RecommendWorksInput.model_validate(block.input).works)
             except ValidationError:
-                log.warning("recommend_works 입력 검증 실패 messageId 없음, 추천 없이 진행")
+                log.warning("recommend_works 입력 검증 실패, 추천 없이 진행")
                 return []
     return []
 

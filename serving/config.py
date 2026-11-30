@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="STORIX_AI_", extra="ignore")
 
     env: str = "local"
+    # 로그. 서버는 JSON 한 줄씩 (Loki 로 모음). 로컬에서 읽기 편하게 하려면 STORIX_AI_LOG_JSON=false
+    log_level: str = "INFO"
+    log_json: bool = True
     pipeline_version: str = "v0.0"
     internal_token: SecretStr
 

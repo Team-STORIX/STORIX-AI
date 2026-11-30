@@ -3,11 +3,12 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 
 import anthropic
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Header, Request
 from fastapi.responses import StreamingResponse
 
 from schemas.search import SearchStreamRequest
 from serving.catalog import load_catalog
+from serving.logs import bind, setup_logging
 from serving.config import Settings, get_settings
 from serving.pipeline.answer import Answerer, ClaudeAnswerer
 from serving.pipeline.extract import ClaudeConditionExtractor, ConditionExtractor
@@ -46,6 +47,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
+    settings = get_settings()
+    setup_logging(settings.log_level, settings.log_json)
     app = FastAPI(title="STORIX-AI", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.get("/health")
@@ -63,7 +66,11 @@ def create_app() -> FastAPI:
         extractor: ConditionExtractor = Depends(get_extractor),
         finder: CandidateFinder = Depends(get_candidate_finder),
         answerer: Answerer = Depends(get_answerer),
+        trace_id: str | None = Header(default=None, alias="X-Trace-Id", max_length=128),
     ) -> StreamingResponse:
+        # 이 요청 안의 로그(조건 추출 · 답변 · SSE)에 같이 붙는다. BE MDC 와 같은 키라 traceId · messageId 로 Spring 로그와 이어 본다
+        bind(traceId=trace_id, messageId=request.message_id, chatId=request.chat_id,
+             pipelineVersion=settings.pipeline_version)
         events = run_search(request, extractor, finder, answerer, settings)
         return StreamingResponse(
             sse_stream(events, settings.heartbeat_seconds),

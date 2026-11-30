@@ -220,6 +220,7 @@ def broken_message():
 
 @pytest.mark.parametrize("messages", [FakeMessages(error=api_error(500)),
                                       FakeMessages(error=bad_request()),
+                                      FakeMessages(error=TypeError("인증 정보 없음")),
                                       FakeMessages(result=broken_message()),
                                       FakeMessages(result=message("{}"), delay=1.0)])
 def test_extract_failure_and_timeout_fall_back_to_empty(messages):
