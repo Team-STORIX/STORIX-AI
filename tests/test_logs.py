@@ -77,7 +77,7 @@ class Finder:
     async def find(self, state):
         return [Candidate(work_id=1, title="작품", works_type="WEBTOON")]
 
-    async def resolve_titles(self, titles):
+    async def resolve_titles(self, titles, strict=False):
         return {}
 
 

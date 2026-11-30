@@ -258,7 +258,7 @@ class Finder:
         self.titles, self.candidates = titles or {}, list(candidates)
         self.asked: list[tuple] = []
 
-    async def resolve_titles(self, titles):
+    async def resolve_titles(self, titles, strict=False):
         self.asked.append(titles)
         return {t: self.titles[t] for t in titles if t in self.titles}
 
@@ -304,7 +304,7 @@ def test_off_topic_ends_with_fixed_text_without_search():
 
 def test_error_event_carries_usage_so_far():
     class DownFinder(Finder):
-        async def resolve_titles(self, titles):
+        async def resolve_titles(self, titles, strict=False):
             from serving.pipeline.search import SearchUnavailable
             raise SearchUnavailable("down")
 
