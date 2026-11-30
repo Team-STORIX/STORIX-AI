@@ -35,7 +35,7 @@ class FakeAnswerer:
     def __init__(self, items=(), error=None, delay=0.0):
         self.items, self.error, self.delay = items, error, delay
 
-    async def stream(self, question, candidates, context, policy):
+    async def stream(self, question, candidates, context, policy, summary=""):
         for item in self.items:
             await asyncio.sleep(self.delay)
             yield item

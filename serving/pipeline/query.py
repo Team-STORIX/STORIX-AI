@@ -64,8 +64,12 @@ def text_clause(text: str) -> dict:
     return {"multi_match": {"query": text, "fields": list(TEXT_FIELDS), "type": "best_fields"}}
 
 
-def more_like(work_ids: tuple[int, ...]) -> dict:
-    return {"more_like_this": {"fields": list(MLT_FIELDS),
+# 키워드가 있으면 기준 작품 비슷함은 보조 점수. 안 그러면 예로 든 작품의 설정이 앞서 준 단서(태그)를 덮는다
+MLT_BOOST_WITH_KEYWORDS = 0.3
+
+
+def more_like(work_ids: tuple[int, ...], boost: float = 1.0) -> dict:
+    return {"more_like_this": {"fields": list(MLT_FIELDS), "boost": boost,
                                "like": [{"_index": ALIAS, "_id": str(i)} for i in work_ids],
                                "min_term_freq": 1, "min_doc_freq": 2, "max_query_terms": 30}}
 
@@ -77,7 +81,8 @@ def build_query(state: SearchState, size: int) -> dict:
     if text:
         should.append(text_clause(text))
     if state.reference_work_ids:
-        should.append(more_like(state.reference_work_ids))
+        should.append(more_like(state.reference_work_ids,
+                                MLT_BOOST_WITH_KEYWORDS if state.conditions.keywords else 1.0))
     if state.target_work_ids:
         should.append({"ids": {"values": [str(i) for i in state.target_work_ids], "boost": TARGET_BOOST}})
 
@@ -117,4 +122,16 @@ def title_queries(title: str) -> list[dict]:
     phrase = {"multi_match": {"query": title, "fields": ["title", "nicknames"], "type": "phrase"}}
     fuzzy = {"multi_match": {"query": title, "fields": ["title.bigram", "nicknames.bigram"],
                              "minimum_should_match": "80%"}}
-    return [{"query": q, "size": size, "_source": False} for q, size in ((exact, 5), (phrase, 5), (fuzzy, 1))]
+    return [{"query": q, "size": size, "_source": ["title"]} for q, size in ((exact, 5), (phrase, 5), (fuzzy, 5))]
+
+
+def same_title(title: str) -> str:
+    return "".join(ch for ch in (title or "").lower() if ch.isalnum())
+
+
+def pick_title_hits(hits: list[dict]) -> list[int]:
+    """제목 찾기 결과에서 1등과 제목이 같은 작품(웹툰판 · 웹소설판)만. 비슷하게만 맞은 다른 작품은 버린다."""
+    if not hits:
+        return []
+    top = same_title(hits[0]["_source"].get("title", ""))
+    return [int(h["_id"]) for h in hits if same_title(h["_source"].get("title", "")) == top]

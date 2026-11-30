@@ -236,3 +236,27 @@ def test_keywords_only_rank_inside_narrowed_filters():
     assert narrowed["query"]["bool"]["minimum_should_match"] == 0
     free = build_query(state(conditions=Conditions(keywords=("초딩공",))), size=20)
     assert free["query"]["bool"]["minimum_should_match"] == 1
+
+
+def test_pick_title_hits_keeps_same_title_only():
+    from serving.pipeline.query import pick_title_hits
+    hits = [{"_id": "1", "_source": {"title": "헤테로 연프에서 전애인과 만날 확률"}},
+            {"_id": "2", "_source": {"title": "헤테로 연프에서 전애인과 만날확률"}},
+            {"_id": "3", "_source": {"title": "헤테로 연프 외전"}}]
+    assert pick_title_hits(hits) == [1, 2]
+    assert pick_title_hits([]) == []
+
+
+def test_reference_weight_drops_when_keywords():
+    with_kw = build_query(state(conditions=Conditions(keywords=("초딩공",)), reference=(8,)), size=5)
+    mlt = next(c for c in with_kw["query"]["bool"]["should"] if "more_like_this" in c)
+    assert mlt["more_like_this"]["boost"] == query.MLT_BOOST_WITH_KEYWORDS
+    only_ref = build_query(state(reference=(8,)), size=5)
+    mlt = next(c for c in only_ref["query"]["bool"]["should"] if "more_like_this" in c)
+    assert mlt["more_like_this"]["boost"] == 1.0
+
+
+def test_answer_prompt_has_search_summary():
+    from serving.pipeline.prompt import user_turn
+    text = user_turn("q", [], ChatContext(), SearchPolicy(adult_default=False, adult_verified=True), "장르 BL · 찾는 소재 · 분위기 초딩공")
+    assert "[이번 검색 조건] 장르 BL" in text

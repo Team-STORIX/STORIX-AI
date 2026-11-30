@@ -33,5 +33,7 @@ class SearchState:
     reference_work_ids: tuple[int, ...] = ()
     # ②③ 검색 결과
     candidates: list[Candidate] = field(default_factory=list)
+    # 답변 모델에 넘기는 이번 검색 조건 요약 (사람이 읽는 말). 검색이 채운다
+    search_summary: str = ""
     # 모델 호출마다 하나. done 이벤트에 그대로 싣는다
     usage: list[Usage] = field(default_factory=list)
