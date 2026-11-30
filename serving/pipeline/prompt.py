@@ -34,8 +34,10 @@ def _candidate_line(candidate: Candidate) -> str:
     tags = ", ".join(candidate.tags) if candidate.tags else "-"
     genre = candidate.genre or "-"
     adult = " | 19금" if candidate.adult else ""
-    return (f"- workId={candidate.work_id} | {candidate.title} | {candidate.works_type} | 장르 {genre}{adult} | "
-            f"태그 {tags}\n  {candidate.description.strip()}")
+    platforms = f" | 플랫폼 {', '.join(candidate.platforms)}" if candidate.platforms else ""
+    authors = f" | 작가 {', '.join(candidate.authors)}" if candidate.authors else ""
+    return (f"- workId={candidate.work_id} | {candidate.title} | {candidate.works_type} | 장르 {genre}{adult}"
+            f"{platforms}{authors} | 태그 {tags}\n  {candidate.description.strip()}")
 
 
 def conditions_line(context: ChatContext) -> list[str]:

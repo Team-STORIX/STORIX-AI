@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     # "아까 그거" 를 찾을 때 보는 최근 대화 턴 수 (Spring 은 25턴까지 넘긴다)
     extract_history_turns: int = 10
 
+    # 검색 (파이프라인 ②③). 주소가 없으면 검색 없이 뜨고 질문은 SEARCH_UNAVAILABLE
+    es_url: str | None = None
+    es_user: str | None = None
+    es_password: SecretStr | None = None
+    es_timeout_seconds: float = 3.0
+    # 답변 모델에 넘기는 후보 수
+    search_size: int = 20
+
     # 오래 조용하면 Spring · 프록시가 연결을 끊지 않게 주석 줄을 보낸다
     heartbeat_seconds: float = 15.0
 

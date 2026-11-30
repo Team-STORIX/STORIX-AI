@@ -14,6 +14,7 @@ from serving.pipeline.answer import Answerer, ClaudeAnswerer
 from serving.pipeline.extract import ClaudeConditionExtractor, ConditionExtractor
 from serving.pipeline.run import run_search
 from serving.pipeline.search import CandidateFinder, NotReadyCandidateFinder
+from serving.search_es import EsCandidateFinder, es_client
 from serving.security import require_internal_token
 from serving.sse import sse_stream
 
@@ -24,9 +25,8 @@ def get_anthropic_client() -> anthropic.AsyncAnthropic:
     return anthropic.AsyncAnthropic(timeout=anthropic.Timeout(60.0, connect=5.0), max_retries=1)
 
 
-def get_candidate_finder() -> CandidateFinder:
-    # 검색(AI-07)이 붙으면 바꾼다
-    return NotReadyCandidateFinder()
+def get_candidate_finder(request: Request) -> CandidateFinder:
+    return request.app.state.finder
 
 
 def get_extractor(request: Request) -> ConditionExtractor:
@@ -43,7 +43,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 작품 enum 카탈로그. 못 받으면 기동 실패
     app.state.catalog = await load_catalog(get_settings())
     app.state.extractor = ClaudeConditionExtractor(get_anthropic_client(), get_settings(), app.state.catalog)
-    yield
+    es = es_client(settings) if (settings := get_settings()).es_url else None
+    app.state.finder = EsCandidateFinder(es, app.state.catalog, settings) if es else NotReadyCandidateFinder()
+    try:
+        yield
+    finally:
+        if es is not None:
+            await es.close()
 
 
 def create_app() -> FastAPI:
