@@ -11,6 +11,8 @@
 필드 가중치(TEXT_FIELDS)는 초안. 평가 세트(EV-03)로 숫자를 보고 조정한다.
 """
 
+import re
+
 from serving.pipeline.filters import build_filters
 from serving.pipeline.state import SearchState
 
@@ -23,14 +25,39 @@ SOURCE = ("work_id", "title", "description", "tags", "genres", "work_type", "pla
 TARGET_BOOST = 100.0
 
 
+# "○○ 말고 · 빼고 · 없는" 같은 빼는 말. 원문 검색으로 떨어졌을 때만 쓴다 (조건 추출이 되면 exclude_keywords 로 처리)
+NEGATIONS = ("말고", "빼고", "제외하고", "제외", "아닌", "아니고", "없는", "없이", "싫어", "싫고", "별로")
+# 빼는 말 바로 앞이 이런 말이면 한 단어 더 앞이 진짜 대상이다 ("피폐한 거 말고" → 피폐한)
+FILLERS = ("거", "것", "건", "걸", "작품", "애", "쪽", "류", "느낌")
+_PARTICLE = re.compile(r"(은|는|이|가|을|를|도|만)$")
+
+
+def drop_negated(text: str) -> str:
+    """원문에서 빼 달라는 말과 그 대상을 지운다. BM25 는 "말고" 를 무시하고 "피폐" 를 찾는 말로 쓰기 때문.
+    완벽하지 않은 규칙이고, 조건 추출이 실패했을 때만 쓴다."""
+    words = text.split()
+    keep = [True] * len(words)
+    for i, word in enumerate(words):
+        if not any(word.startswith(n) for n in NEGATIONS):
+            continue
+        keep[i] = False
+        j = i - 1
+        if j >= 0 and _PARTICLE.sub("", words[j]) in FILLERS:
+            keep[j] = False
+            j -= 1
+        if j >= 0:
+            keep[j] = False
+    return " ".join(w for w, k in zip(words, keep) if k)
+
+
 def query_text(state: SearchState) -> str:
-    """BM25 에 넣을 말. 조건 추출이 정리한 키워드가 먼저고, 아무 조건도 못 뽑았으면 질문 원문."""
+    """BM25 에 넣을 말. 조건 추출이 정리한 키워드가 먼저고, 아무 조건도 못 뽑았으면 질문 원문 (빼는 말은 지움)."""
     c = state.conditions
     if c.keywords:
         return " ".join(c.keywords)
     extracted = (c.work_types or c.genres or c.platforms or c.exclude_keywords or c.exclude_work_ids
                  or c.reference_work_ids or c.target_titles or c.reference_titles or c.refers_to_shown)
-    return "" if extracted else state.request.question
+    return "" if extracted else drop_negated(state.request.question)
 
 
 def text_clause(text: str) -> dict:

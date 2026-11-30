@@ -158,8 +158,11 @@ def test_keyword_search_and_candidate_labels(finder):
 
 def test_negative_keyword_does_not_leak(finder):
     # "피폐한 거 말고 육아물": 원문 BM25 면 2 가 위로 오지만, 조건 추출이 피폐를 빼면 2 가 없다
-    raw = find(finder, state("피폐한 거 말고 육아물"))
+    # 질문 원문을 그대로 BM25 에 넣으면 "말고" 는 무시되고 피폐가 찾는 말이 돼 2 가 1등
+    raw = find(finder, state("q", Conditions(keywords=("피폐한 거 말고 육아물",))))
     assert raw[0] == 2
+    # 조건 추출이 실패해 원문으로 떨어져도 빼는 말은 지우고 검색한다
+    assert find(finder, state("피폐한 거 말고 육아물"))[0] != 2
     extracted = find(finder, state("피폐한 거 말고 육아물", Conditions(keywords=("육아",), exclude_keywords=("피폐",))))
     assert 2 not in extracted and set(extracted) == {1, 5}
 
@@ -209,3 +212,20 @@ def test_es_down_is_search_unavailable():
 
     with pytest.raises(SearchUnavailable):
         asyncio.run(go())
+
+
+@pytest.mark.parametrize(("question", "expected"), [
+    ("피폐한 거 말고 밝은 육아물", "밝은 육아물"),
+    ("BL 빼고 판타지 소설 추천", "판타지 소설 추천"),
+    ("집착남주 없는 로판", "로판"),
+    ("19금은 싫어 로맨스", "로맨스"),
+    ("은발 꼬마 육아물", "은발 꼬마 육아물"),
+    ("말고", ""),
+])
+def test_drop_negated(question, expected):
+    from serving.pipeline.query import drop_negated
+    assert drop_negated(question) == expected
+
+
+def test_raw_question_fallback_drops_negated_words():
+    assert query_text(state("피폐한 거 말고 육아물")) == "육아물"
