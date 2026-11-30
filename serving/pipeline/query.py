@@ -83,7 +83,11 @@ def build_query(state: SearchState, size: int) -> dict:
 
     if should:
         query = filters.bool_query(should=should)
-        query["bool"]["minimum_should_match"] = 1
+        # 장르 · 유형 · 플랫폼을 말했으면 그 안의 작품은 다 후보가 될 수 있다. 키워드는 순위만 올리고 거르지 않는다
+        # (키워드까지 맞아야 하면 "BL 웹툰 + 초딩공" 처럼 후보가 몇 개만 남는다). 아무 조건이 없으면 키워드가 맞아야 한다
+        c = state.conditions
+        narrowed = bool(c.genres or c.work_types or c.platforms)
+        query["bool"]["minimum_should_match"] = 0 if narrowed else 1
         sort = None
     else:
         query = filters.bool_query(must={"match_all": {}})

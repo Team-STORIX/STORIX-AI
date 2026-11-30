@@ -122,3 +122,12 @@ def test_llm_errors(error, code):
 
     assert events[-1].event == "error"
     assert events[-1].code == code
+
+
+def test_same_title_editions_keep_first():
+    from serving.pipeline.answer import to_recommended
+
+    candidates = [Candidate(work_id=1, title="넷카마 펀치!!!", works_type="WEBTOON"),
+                  Candidate(work_id=2, title="넷카마 펀치 !!!", works_type="WEBNOVEL"),
+                  Candidate(work_id=3, title="다른 작품", works_type="WEBTOON")]
+    assert [w.work_id for w in to_recommended([pick(1), pick(2), pick(3)], candidates)] == [1, 3]
