@@ -24,7 +24,7 @@ class FixedFinder:
     def __init__(self, candidates):
         self.candidates = candidates
 
-    async def find(self, request):
+    async def find(self, state):
         return self.candidates
 
     async def resolve_titles(self, titles):

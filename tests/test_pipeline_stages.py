@@ -16,7 +16,7 @@ def make_state() -> SearchState:
 
 
 class OneFinder:
-    async def find(self, request):
+    async def find(self, state):
         return [Candidate(work_id=7, title="작품", works_type="WEBTOON")]
 
 

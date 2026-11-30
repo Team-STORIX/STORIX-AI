@@ -47,6 +47,7 @@ CONTEXT = ChatContext(
 def output(**overrides) -> dict:
     base = {"off_topic": False, "work_types": [], "genres": [], "platforms": [], "adult": "UNSPECIFIED",
             "keywords": [], "exclude_keywords": [], "reference_work_ids": [], "exclude_work_ids": [],
+            "refers_to_shown": False,
             "target_titles": [], "reference_titles": []}
     return base | overrides
 
@@ -100,6 +101,11 @@ def test_parse_keeps_only_shown_work_ids():
                                                  ("YES", None)])
 def test_parse_adult(value, expected):
     assert parse_conditions(output(adult=value), CATALOG, set()).stated_adult is expected
+
+
+def test_refers_to_shown_needs_shown_works():
+    assert parse_conditions(output(refers_to_shown=True), CATALOG, {101}).refers_to_shown is True
+    assert parse_conditions(output(refers_to_shown=True), CATALOG, set()).refers_to_shown is False
 
 
 def test_parse_off_topic_needs_true():
@@ -202,7 +208,19 @@ def api_error(status: int) -> anthropic.APIStatusError:
     return anthropic.InternalServerError("down", response=response, body=None)
 
 
+def bad_request() -> anthropic.BadRequestError:
+    response = httpx.Response(400, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+    return anthropic.BadRequestError("bad schema", response=response, body=None)
+
+
+def broken_message():
+    # usage 가 비어 있는 등 응답 모양이 예상과 다를 때
+    return SimpleNamespace(model="m", stop_reason="end_turn", content=[], usage=None)
+
+
 @pytest.mark.parametrize("messages", [FakeMessages(error=api_error(500)),
+                                      FakeMessages(error=bad_request()),
+                                      FakeMessages(result=broken_message()),
                                       FakeMessages(result=message("{}"), delay=1.0)])
 def test_extract_failure_and_timeout_fall_back_to_empty(messages):
     result = run_extract(messages)
@@ -235,7 +253,7 @@ class Finder:
         self.asked.append(titles)
         return {t: self.titles[t] for t in titles if t in self.titles}
 
-    async def find(self, request):
+    async def find(self, state):
         return self.candidates
 
 

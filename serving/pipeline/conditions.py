@@ -39,6 +39,8 @@ class Conditions:
     # 이전 대화에서 보여 준 작품 중 "이것과 비슷하게" · "이건 빼고"
     reference_work_ids: tuple[int, ...] = ()
     exclude_work_ids: tuple[int, ...] = ()
+    # 이전에 보여 준 작품을 가리키는데 어느 것인지 말로만 묘사함 ("그 육아물"). 검색이 보여 준 작품 안에서 keywords 로 먼저 찾는다
+    refers_to_shown: bool = False
     # 질문에 직접 나온 제목. target = 그 작품 자체를 찾음, reference = "○○ 같은"
     target_titles: tuple[str, ...] = ()
     reference_titles: tuple[str, ...] = ()
@@ -77,6 +79,8 @@ def output_schema(catalog: Catalog) -> dict:
         "exclude_keywords": _text_list("빼 달라고 한 소재 · 분위기. 예: '피폐한 거 말고' → 피폐"),
         "reference_work_ids": _id_list("이전에 보여 준 작품 중 '이것과 비슷하게'라고 가리킨 작품 ID"),
         "exclude_work_ids": _id_list("이전에 보여 준 작품 중 별로였다 · 봤다 · 빼 달라고 한 작품 ID"),
+        "refers_to_shown": {"type": "boolean",
+                            "description": "이전에 보여 준 작품을 가리키는데 어느 작품인지 ID 로 확신할 수 없을 때 true"},
         "target_titles": _text_list("사용자가 제목을 말하고 그 작품 자체를 찾는 경우의 제목"),
         "reference_titles": _text_list("'○○ 같은 작품'처럼 기준으로 말한 제목"),
     }
@@ -124,6 +128,7 @@ def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int]) -> 
         exclude_keywords=_texts(data.get("exclude_keywords")),
         reference_work_ids=_ids(data.get("reference_work_ids"), shown_work_ids),
         exclude_work_ids=_ids(data.get("exclude_work_ids"), shown_work_ids),
+        refers_to_shown=data.get("refers_to_shown") is True and bool(shown_work_ids),
         target_titles=_texts(data.get("target_titles")),
         reference_titles=_texts(data.get("reference_titles")),
     )

@@ -2,7 +2,6 @@
 
 from typing import Protocol
 
-from schemas.search import SearchStreamRequest
 from serving.pipeline.state import Candidate, SearchState
 
 
@@ -11,17 +10,20 @@ class SearchUnavailable(Exception):
 
 
 class CandidateFinder(Protocol):
-    async def find(self, request: SearchStreamRequest) -> list[Candidate]: ...
+    async def find(self, state: SearchState) -> list[Candidate]:
+        """조건(state.conditions) · 제목 찾기 결과 · 정책(state.request.policy)으로 후보를 찾는다."""
+        ...
 
     async def resolve_titles(self, titles: tuple[str, ...]) -> dict[str, list[int]]:
-        """질문에 나온 제목 → 작품 ID (제목 · 별칭 정확히). 못 찾은 제목은 빠진다."""
+        """질문에 나온 제목 → 작품 ID. 제목 · 별칭에 띄어쓰기 · 일부 차이까지 맞춘다 (오타로 WORK_NOT_FOUND 가 나지 않게).
+        못 찾은 제목은 빠진다."""
         ...
 
 
 class NotReadyCandidateFinder:
     """검색(AI-07)이 붙기 전 자리. 항상 SearchUnavailable."""
 
-    async def find(self, request: SearchStreamRequest) -> list[Candidate]:
+    async def find(self, state: SearchState) -> list[Candidate]:
         raise SearchUnavailable("검색이 아직 연결되지 않았다")
 
     async def resolve_titles(self, titles: tuple[str, ...]) -> dict[str, list[int]]:
@@ -59,5 +61,5 @@ def work_not_found(state: SearchState) -> bool:
 
 
 async def search(state: SearchState, finder: CandidateFinder) -> SearchState:
-    state.candidates = await finder.find(state.request)
+    state.candidates = await finder.find(state)
     return state

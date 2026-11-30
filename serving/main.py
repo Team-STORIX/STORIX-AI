@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import StreamingResponse
 
 from schemas.search import SearchStreamRequest
-from serving.catalog import get_catalog, load_catalog
+from serving.catalog import load_catalog
 from serving.config import Settings, get_settings
 from serving.pipeline.answer import Answerer, ClaudeAnswerer
 from serving.pipeline.extract import ClaudeConditionExtractor, ConditionExtractor
@@ -28,8 +28,9 @@ def get_candidate_finder() -> CandidateFinder:
     return NotReadyCandidateFinder()
 
 
-def get_extractor(request: Request, settings: Settings = Depends(get_settings)) -> ConditionExtractor:
-    return ClaudeConditionExtractor(get_anthropic_client(), settings, get_catalog(request))
+def get_extractor(request: Request) -> ConditionExtractor:
+    # 시스템 프롬프트 · 출력 스키마는 catalog 로만 정해져서 기동 때 한 번 만든다
+    return request.app.state.extractor
 
 
 def get_answerer(settings: Settings = Depends(get_settings)) -> Answerer:
@@ -40,6 +41,7 @@ def get_answerer(settings: Settings = Depends(get_settings)) -> Answerer:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 작품 enum 카탈로그. 못 받으면 기동 실패
     app.state.catalog = await load_catalog(get_settings())
+    app.state.extractor = ClaudeConditionExtractor(get_anthropic_client(), get_settings(), app.state.catalog)
     yield
 
 
