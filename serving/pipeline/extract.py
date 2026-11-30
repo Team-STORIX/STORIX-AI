@@ -135,7 +135,8 @@ class ClaudeConditionExtractor:
     def _result(self, message, context: ChatContext, limit: int) -> ExtractResult:
         usage = (Usage(model=message.model, input_tokens=message.usage.input_tokens,
                        output_tokens=message.usage.output_tokens,
-                       cache_read_tokens=message.usage.cache_read_input_tokens or 0),)
+                       cache_read_tokens=message.usage.cache_read_input_tokens or 0,
+                       cache_write_tokens=message.usage.cache_creation_input_tokens or 0),)
         if message.stop_reason == "refusal":
             # 안전 분류기가 거절한 질문은 검색 · 답변으로 넘기지 않는다
             return ExtractResult(conditions=Conditions(off_topic=True), usage=usage)

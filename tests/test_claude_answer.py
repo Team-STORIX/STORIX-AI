@@ -12,7 +12,7 @@ def message(stop_reason="tool_use", tool_input=None):
     content = [SimpleNamespace(type="text", text="골라 봤어요.")]
     if tool_input is not None:
         content.append(SimpleNamespace(type="tool_use", name=RECOMMEND_TOOL_NAME, input=tool_input))
-    usage = SimpleNamespace(input_tokens=1200, output_tokens=80, cache_read_input_tokens=900)
+    usage = SimpleNamespace(input_tokens=1200, output_tokens=80, cache_read_input_tokens=900, cache_creation_input_tokens=150)
     return SimpleNamespace(stop_reason=stop_reason, content=content, usage=usage, model="claude-sonnet-5-5")
 
 
@@ -94,6 +94,7 @@ def test_stream_yields_text_then_done_and_sends_expected_request():
     assert isinstance(done, AnswerDone) and not done.refused
     assert [p.work_id for p in done.picks] == [3]
     assert done.usage[0].cache_read_tokens == 900
+    assert done.usage[0].cache_write_tokens == 150
 
     kwargs = client.kwargs
     assert kwargs["model"] == "claude-sonnet-5-5"

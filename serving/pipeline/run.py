@@ -125,7 +125,7 @@ async def _run(state: SearchState, extractor: ConditionExtractor, finder: Candid
         with timed(timings, "search"):
             state = await search(state, finder)
     except SearchUnavailable:
-        yield ErrorEvent(code=ErrorCode.SEARCH_UNAVAILABLE, message="검색을 할 수 없어요")
+        yield ErrorEvent(code=ErrorCode.SEARCH_UNAVAILABLE, message="검색을 할 수 없어요", usage=state.usage)
         return
 
     candidates = state.candidates
@@ -148,29 +148,29 @@ async def _run(state: SearchState, extractor: ConditionExtractor, finder: Candid
                     done = item
                     timings["answer"] = int((time.monotonic() - answer_started) * 1000)
     except (TimeoutError, anthropic.APITimeoutError):
-        yield ErrorEvent(code=ErrorCode.TIMEOUT, message="답변이 늦어져 멈췄어요")
+        yield ErrorEvent(code=ErrorCode.TIMEOUT, message="답변이 늦어져 멈췄어요", usage=state.usage)
         return
     except (anthropic.RateLimitError, anthropic.InternalServerError, anthropic.APIConnectionError):
         log.warning("Claude 호출 실패", exc_info=True)
-        yield ErrorEvent(code=ErrorCode.LLM_UNAVAILABLE, message="답변 모델에 연결하지 못했어요")
+        yield ErrorEvent(code=ErrorCode.LLM_UNAVAILABLE, message="답변 모델에 연결하지 못했어요", usage=state.usage)
         return
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
         # API 키 · 권한 문제. 사용자 요청 탓이 아니라 서버 설정이라 연결 실패로 알리고 오류로 남긴다
         log.exception("Claude API 키 · 권한 오류 (ANTHROPIC_API_KEY 확인)")
-        yield ErrorEvent(code=ErrorCode.LLM_UNAVAILABLE, message="답변 모델에 연결하지 못했어요")
+        yield ErrorEvent(code=ErrorCode.LLM_UNAVAILABLE, message="답변 모델에 연결하지 못했어요", usage=state.usage)
         return
     except anthropic.APIStatusError:
         log.exception("Claude 요청 거절")
-        yield ErrorEvent(code=ErrorCode.INTERNAL, message="답변을 만들지 못했어요")
+        yield ErrorEvent(code=ErrorCode.INTERNAL, message="답변을 만들지 못했어요", usage=state.usage)
         return
     except ValueError:
         # 스트리밍 중 SDK 가 도구 입력 JSON 을 아예 읽지 못했을 때
         log.exception("recommend_works 입력을 읽지 못함")
-        yield ErrorEvent(code=ErrorCode.INTERNAL, message="답변을 만들지 못했어요")
+        yield ErrorEvent(code=ErrorCode.INTERNAL, message="답변을 만들지 못했어요", usage=state.usage)
         return
 
     if done is None:
-        yield ErrorEvent(code=ErrorCode.INTERNAL, message="답변을 만들지 못했어요")
+        yield ErrorEvent(code=ErrorCode.INTERNAL, message="답변을 만들지 못했어요", usage=state.usage)
         return
 
     works = [] if done.refused else to_recommended(done.picks, candidates)

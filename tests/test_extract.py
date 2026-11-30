@@ -139,7 +139,7 @@ def message(text: str = "", stop_reason: str = "end_turn"):
     return SimpleNamespace(
         model="claude-haiku-5-5", stop_reason=stop_reason,
         content=[SimpleNamespace(type="thinking", thinking=""), SimpleNamespace(type="text", text=text)],
-        usage=SimpleNamespace(input_tokens=900, output_tokens=60, cache_read_input_tokens=700),
+        usage=SimpleNamespace(input_tokens=900, output_tokens=60, cache_read_input_tokens=700, cache_creation_input_tokens=300),
     )
 
 
@@ -174,6 +174,7 @@ def test_extract_parses_output_and_usage():
     assert result.conditions.reference_work_ids == (102,)
     assert result.conditions.exclude_keywords == ("피폐",)
     assert result.usage[0].model == "claude-haiku-5-5" and result.usage[0].cache_read_tokens == 700
+    assert result.usage[0].cache_write_tokens == 300
 
 
 def test_extract_request_shape():
@@ -293,6 +294,17 @@ def test_off_topic_ends_with_fixed_text_without_search():
     assert events[-1].status == ResultStatus.OFF_TOPIC
     assert [u.model for u in events[-1].usage] == ["claude-haiku-5-5"]
     assert finder.asked == []
+
+
+def test_error_event_carries_usage_so_far():
+    class DownFinder(Finder):
+        async def resolve_titles(self, titles):
+            from serving.pipeline.search import SearchUnavailable
+            raise SearchUnavailable("down")
+
+    events = run(FixedExtractor(Conditions(target_titles=("제목",))), DownFinder(), MustNotAnswer())
+    assert events[-1].event == "error"
+    assert [u.model for u in events[-1].usage] == ["claude-haiku-5-5"]
 
 
 def test_target_title_missing_is_work_not_found():

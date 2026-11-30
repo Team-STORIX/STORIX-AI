@@ -69,6 +69,14 @@
         "message": {
           "title": "Message",
           "type": "string"
+        },
+        "usage": {
+          "description": "오류 전까지 끝난 모델 호출 (예: 조건 추출). 끊긴 호출은 알 수 없어 빠짐",
+          "items": {
+            "$ref": "#/$defs/Usage"
+          },
+          "title": "Usage",
+          "type": "array"
         }
       },
       "required": [
@@ -212,6 +220,12 @@
         "cacheReadTokens": {
           "default": 0,
           "title": "Cachereadtokens",
+          "type": "integer"
+        },
+        "cacheWriteTokens": {
+          "default": 0,
+          "description": "캐시에 새로 쓴 입력 토큰. 일반 입력의 1.25배 가격 (5분 캐시)",
+          "title": "Cachewritetokens",
           "type": "integer"
         }
       },
