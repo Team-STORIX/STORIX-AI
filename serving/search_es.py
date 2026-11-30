@@ -51,10 +51,11 @@ class EsCandidateFinder:
         hits = await self._search(build_query(state, self._size))
         return [self._candidate(hit["_source"]) for hit in hits]
 
-    async def resolve_titles(self, titles: tuple[str, ...]) -> dict[str, list[int]]:
+    async def resolve_titles(self, titles: tuple[str, ...], strict: bool = False) -> dict[str, list[int]]:
         found: dict[str, list[int]] = {}
         for title in titles:
-            for body in title_queries(title):
+            queries = title_queries(title)
+            for body in (queries[:2] if strict else queries):
                 hits = await self._search(body)
                 if hits:
                     found[title] = pick_title_hits(hits)

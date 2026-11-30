@@ -27,7 +27,7 @@ class FixedFinder:
     async def find(self, state):
         return self.candidates
 
-    async def resolve_titles(self, titles):
+    async def resolve_titles(self, titles, strict=False):
         return {}
 
 
@@ -131,3 +131,34 @@ def test_same_title_editions_keep_first():
                   Candidate(work_id=2, title="넷카마 펀치 !!!", works_type="WEBNOVEL"),
                   Candidate(work_id=3, title="다른 작품", works_type="WEBTOON")]
     assert [w.work_id for w in to_recommended([pick(1), pick(2), pick(3)], candidates)] == [1, 3]
+
+
+def test_example_title_pattern():
+    from serving.pipeline.search import example_title
+    assert example_title("헤테로 연프에서 전애인과 만날 확률 같은 작품을 원해") == "헤테로 연프에서 전애인과 만날 확률"
+    assert example_title("'전지적 독자 시점'처럼 재밌는 거") == "전지적 독자 시점"
+    assert example_title("화산귀환이랑 비슷한 무협") == "화산귀환"
+    assert example_title("밝은 육아물 추천") is None
+
+
+def test_code_found_example_title_becomes_reference_and_drops_title_words():
+    from serving.pipeline.conditions import Conditions
+    from serving.pipeline.search import resolve_titles
+    from serving.pipeline.state import SearchState
+
+    class TitleFinder:
+        def __init__(self):
+            self.calls = []
+
+        async def resolve_titles(self, titles, strict=False):
+            self.calls.append((titles, strict))
+            return {"헤테로 연프에서 전애인과 만날 확률": [16014, 16015]}
+
+    request = REQUEST.model_copy(update={"question": "헤테로 연프에서 전애인과 만날 확률 같은 작품을 원해"})
+    state = SearchState(request=request, conditions=Conditions(genres=("BL",), keywords=("헤테로", "연프", "초딩공")))
+    finder = TitleFinder()
+    state = asyncio.run(resolve_titles(state, finder))
+    assert finder.calls[0][1] is True
+    assert state.reference_work_ids == (16014, 16015)
+    assert state.conditions.reference_titles == ("헤테로 연프에서 전애인과 만날 확률",)
+    assert state.conditions.keywords == ("초딩공",) and state.conditions.genres == ("BL",)
