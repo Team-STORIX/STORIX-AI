@@ -1,0 +1,89 @@
+"""③ 검색 쿼리 (1차: BM25 + 필터). ES 요청 본문만 만든다. 보내는 건 serving/search_es.py.
+
+| 상황 | 쿼리 |
+| --- | --- |
+| 조건 추출 키워드가 있음 | 키워드로 BM25 (빼는 조건은 검색어에 안 넣음, 필터의 must_not 으로) |
+| 조건 추출이 비었고 필터도 없음 (추출 실패 등) | 질문 원문으로 BM25 |
+| 필터만 있음 ("로판 웹툰 추천") | 필터 안 전체. 점수 없음 → 최근 등록 순 (인기 순위는 아직 색인에 없음) |
+| 기준 작품이 있음 ("이거랑 비슷한 거") | 기준 작품의 태그 · 줄거리 · 제목으로 more_like_this, 기준 작품 자신은 필터가 뺌 |
+| 찾는 작품이 있음 ("○○ 어디서 봐") | 그 작품을 맨 위로 (ids 높은 점수) |
+
+필드 가중치(TEXT_FIELDS)는 초안. 평가 세트(EV-03)로 숫자를 보고 조정한다.
+"""
+
+from serving.pipeline.filters import build_filters
+from serving.pipeline.state import SearchState
+
+ALIAS = "works_ai"
+# indexing/es_index.py 의 TEXT_FIELDS 와 같다 (tests/test_query.py 가 확인)
+TEXT_FIELDS = ("title^3", "title.bigram", "nicknames^3", "nicknames.bigram", "authors^2",
+               "tags.text^2", "description")
+MLT_FIELDS = ("tags.text", "description", "title")
+SOURCE = ("work_id", "title", "description", "tags", "genres", "work_type", "platforms", "adult", "authors")
+TARGET_BOOST = 100.0
+
+
+def query_text(state: SearchState) -> str:
+    """BM25 에 넣을 말. 조건 추출이 정리한 키워드가 먼저고, 아무 조건도 못 뽑았으면 질문 원문."""
+    c = state.conditions
+    if c.keywords:
+        return " ".join(c.keywords)
+    extracted = (c.work_types or c.genres or c.platforms or c.exclude_keywords or c.exclude_work_ids
+                 or c.reference_work_ids or c.target_titles or c.reference_titles or c.refers_to_shown)
+    return "" if extracted else state.request.question
+
+
+def text_clause(text: str) -> dict:
+    return {"multi_match": {"query": text, "fields": list(TEXT_FIELDS), "type": "best_fields"}}
+
+
+def more_like(work_ids: tuple[int, ...]) -> dict:
+    return {"more_like_this": {"fields": list(MLT_FIELDS),
+                               "like": [{"_index": ALIAS, "_id": str(i)} for i in work_ids],
+                               "min_term_freq": 1, "min_doc_freq": 2, "max_query_terms": 30}}
+
+
+def build_query(state: SearchState, size: int) -> dict:
+    filters = build_filters(state)
+    should: list[dict] = []
+    text = query_text(state)
+    if text:
+        should.append(text_clause(text))
+    if state.reference_work_ids:
+        should.append(more_like(state.reference_work_ids))
+    if state.target_work_ids:
+        should.append({"ids": {"values": [str(i) for i in state.target_work_ids], "boost": TARGET_BOOST}})
+
+    if should:
+        query = filters.bool_query(should=should)
+        query["bool"]["minimum_should_match"] = 1
+        sort = None
+    else:
+        query = filters.bool_query(must={"match_all": {}})
+        sort = [{"work_id": "desc"}]
+    body = {"query": query, "size": size, "_source": list(SOURCE)}
+    if sort:
+        body["sort"] = sort
+    return body
+
+
+def shown_referent_query(state: SearchState) -> dict | None:
+    """ "그 육아물" 처럼 보여 준 작품을 특징으로 가리킬 때, 보여 준 작품 안에서 키워드로 한 작품을 고르는 쿼리."""
+    c = state.conditions
+    shown = list(dict.fromkeys([*state.request.context.shown_work_ids,
+                                *(i for t in state.request.context.turns for i in t.work_ids)]))
+    if not c.refers_to_shown or not c.keywords or not shown:
+        return None
+    return {"query": {"bool": {"must": text_clause(" ".join(c.keywords)),
+                               "filter": [{"ids": {"values": [str(i) for i in shown]}}]}},
+            "size": 1, "_source": False}
+
+
+def title_queries(title: str) -> list[dict]:
+    """제목 → 작품 찾기. 정확히 → 구절 → 2글자 조각 80% 순으로 시도한다 (오타 · 띄어쓰기 차이까지)."""
+    exact = {"bool": {"should": [{"term": {"title.raw": title.lower()}},
+                                 {"term": {"nicknames.raw": title.lower()}}]}}
+    phrase = {"multi_match": {"query": title, "fields": ["title", "nicknames"], "type": "phrase"}}
+    fuzzy = {"multi_match": {"query": title, "fields": ["title.bigram", "nicknames.bigram"],
+                             "minimum_should_match": "80%"}}
+    return [{"query": q, "size": size, "_source": False} for q, size in ((exact, 5), (phrase, 5), (fuzzy, 1))]

@@ -18,6 +18,9 @@ class Candidate:
     description: str = ""
     tags: tuple[str, ...] = field(default_factory=tuple)
     adult: bool = False
+    # 연재 플랫폼 · 작가 (사람이 읽는 이름). 카드의 플랫폼은 Spring 이 DB 값으로 채우고, 이건 답변 근거용
+    platforms: tuple[str, ...] = field(default_factory=tuple)
+    authors: tuple[str, ...] = field(default_factory=tuple)
 
 
 @dataclass
