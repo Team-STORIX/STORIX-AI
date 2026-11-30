@@ -12,6 +12,7 @@
 | `pipeline/state.py` | 단계 사이에 넘기는 `SearchState` (요청 · 조건 · 후보 · 모델 사용량), `Candidate` |
 | `pipeline/conditions.py` | ① 조건 칸(`Conditions`), 출력 JSON Schema (catalog 로 만듦), 모델 출력 검증 |
 | `pipeline/extract.py` | ① 조건 추출. Haiku structured outputs, 실패하면 빈 조건 |
+| `pipeline/filters.py` | ② 필터: 19금 · 유형 · 장르 · 플랫폼 · 서재 · 보여 준 작품 · 빼는 소재 → ES filter · must_not |
 | `pipeline/search.py` | 제목 → 작품 ID, ②③ 필터 · 검색 (AI-07 자리). `CandidateFinder` 를 바꿔 끼운다 |
 | `pipeline/answer.py` | ⑦ Sonnet 스트리밍 답변, `recommend_works` 검증, 후보 밖 작품 거르기 |
 | `pipeline/prompt.py` | 시스템 프롬프트 · 도구 · 질문 턴 (AI-09a 에서 `prompts/` 로) |
