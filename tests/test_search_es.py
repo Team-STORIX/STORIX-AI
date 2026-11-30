@@ -229,3 +229,10 @@ def test_drop_negated(question, expected):
 
 def test_raw_question_fallback_drops_negated_words():
     assert query_text(state("피폐한 거 말고 육아물")) == "육아물"
+
+
+def test_keywords_only_rank_inside_narrowed_filters():
+    narrowed = build_query(state(conditions=Conditions(keywords=("초딩공",), genres=(G1,))), size=20)
+    assert narrowed["query"]["bool"]["minimum_should_match"] == 0
+    free = build_query(state(conditions=Conditions(keywords=("초딩공",))), size=20)
+    assert free["query"]["bool"]["minimum_should_match"] == 1
