@@ -44,7 +44,7 @@
 | AI-04c | 전체 색인 스크립트. 1차: 작품 덤프 → 텍스트 · 필터 필드 적재 (벡터 없이). 2차: embed_text → 벡터 적재. 덤프의 한글 enum 은 `catalog.resolve` 로 이름으로 | 1단계 | 이수아 | AI-04a (2차는 AI-03a · 04b) | |
 | AI-05 | 증분 색인 · 삭제 API (`/internal/index/works`). 색인 로직은 AI-04c 함수 호출 | 1단계 | 이수아 | AI-04c | |
 | AI-06 | ① 조건 추출: Haiku tool use 로 작품 유형 · 장르 · 플랫폼 · 범위 밖 · 특정 작품 여부. 범위 밖은 `OFF_TOPIC`, 말한 작품이 DB 에 없으면 `WORK_NOT_FOUND` 와 고정 문구. enum 은 `catalog` 에서 | 1단계 | 이수아 | AI-02 | 🟡 추출 · 분기 (제목 찾기는 AI-07b) |
-| AI-07a | ② 필터 (19금 · 유형 · 플랫폼 · 서재). 19금은 질문 조건 먼저, 없으면 Spring 이 넘긴 설정값. 서재는 Spring 값만 | 1단계 | 이수아 | AI-04a | [#24](https://github.com/Team-STORIX/STORIX-AI/pull/24) 19금 포함 규칙 함수만 |
+| AI-07a | ② 필터 (19금 · 유형 · 플랫폼 · 서재). 19금은 질문 조건 먼저, 없으면 Spring 이 넘긴 설정값. 서재는 Spring 값만 | 1단계 | 이수아 | AI-04a | 🟡 필터 만들기 (검색 연결은 AI-07b) |
 | AI-07b | ③ 검색 쿼리. 1차: 키워드(BM25) + 필터. 2차: 벡터(kNN) + RRF 로 하이브리드. 결과 `Candidate` 에 ES 의 platforms 채움 | 1단계 | 이수아 | AI-04c | |
 | AI-08a | ⑦ Sonnet 스트리밍 호출, 도구 입력 조각 모으기 · 파싱, 끊김 · 타임아웃 처리 | 1단계 | 이수아 | AI-02 | ✅ [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) |
 | AI-08b | ⑦ 5개 고르는 규칙, `recommend_works` 도구 스키마(작품 ID · 추천 이유 · 일치 단서), 답변 품질. 스키마는 같이, 규칙 · 품질은 이채연 | 1단계 | 이채연 · 이수아 | AI-07b · AI-09a | 🟡 [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) 도구 스키마 초안 |
