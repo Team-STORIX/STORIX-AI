@@ -66,7 +66,7 @@ def test_split_names():
 
 def test_read_dump(tmp_path):
     path = tmp_path / "works.jsonl"
-    path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in [row(), row(workId=2)]) + "\n\n")
+    path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in [row(), row(workId=2)]) + "\n\n", encoding="utf-8")
     assert [r["workId"] for r in read_dump(path)] == [1, 2]
 
 
