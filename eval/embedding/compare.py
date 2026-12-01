@@ -11,7 +11,7 @@
 - ES 없이 코사인 유사도 전수 비교. 벡터 검색만 보고 BM25 · 필터는 넣지 않는다
 
 작품 벡터는 data/embeddings/ 에 저장해서 같은 모델 · 같은 작품이면 다시 계산하지 않는다.
-결과는 eval/results/embedding/<시각>/ 에 report.md · results.json · draft_top5.csv 로 남는다 (커밋 안 함).
+결과는 eval/results/embedding/<시각>-<embed_text>/ 에 report.md · results.json · draft_top5.csv 로 남는다 (커밋 안 함).
 """
 
 import argparse
@@ -33,7 +33,7 @@ from sentence_transformers import SentenceTransformer
 from eval.embedding.candidates import BY_KEY, CANDIDATES, Candidate
 from eval.embedding.metrics import (MIN_QUERIES, bootstrap_ci, first_rank, hits, paired_win_rate, percentile,
                                     reciprocal, summarize)
-from eval.embedding.works import build_corpus, corpus_hash, embed_text_v0, load_works
+from eval.embedding.works import EMBED_TEXTS, build_corpus, corpus_hash, load_works
 
 TOP_K = 20  # 파이프라인 ② ③ 이 넘기는 후보 수
 
@@ -138,16 +138,18 @@ def run_candidate(c: Candidate, corpus: list[dict], texts: list[str], chash: str
         per_query = [{"id": q["id"], "rank": rk, "top5": r[:5]} for q, r, rk in zip(queries, ranked, ranks)]
 
     draft_top: dict[str, list[str]] = {}
+    draft_ids: dict[str, list[int]] = {}
     if drafts:
         ranked = top_ids(encode_queries(model, c, [d["query"] for d in drafts], args.batch_size))
         draft_top = {d["id"]: [titles[i] for i in r[:5]] for d, r in zip(drafts, ranked)}
+        draft_ids = {d["id"]: r[:10] for d, r in zip(drafts, ranked)}  # 판정 후보 모으기용
 
     result = {
         "key": c.key, "name": c.name, "params": c.params, "dims": int(doc_emb.shape[1]), "license": c.license,
         "note": c.note, "load_s": round(load_s, 1), "rss_model_mb": round(rss_loaded - rss_before),
         "rss_peak_mb": round(rss_peak), "disk_mb": model_disk_mb(c.name), "docs_per_s": docs_per_s,
         "query_ms_p50": round(percentile(latencies, 50), 1), "query_ms_p95": round(percentile(latencies, 95), 1),
-        "quality": quality, "per_query": per_query, "draft_top5": draft_top,
+        "quality": quality, "per_query": per_query, "draft_top5": draft_top, "draft_top10_ids": draft_ids,
     }
     del model, doc_emb
     gc.collect()
@@ -162,7 +164,7 @@ def write_report(out: Path, meta: dict, results: list[dict], drafts: list[dict])
     lines = [
         "# 임베딩 모델 비교 (AI-03a)", "",
         f"- 실행: {meta['started']} · {meta['machine']}",
-        f"- 작품 {meta['corpus_size']}개 (embed_text v0, 최대 {meta['max_seq_len']} 토큰) · "
+        f"- 작품 {meta['corpus_size']}개 (embed_text {meta['embed_text']}, 최대 {meta['max_seq_len']} 토큰) · "
         f"작품 찾기 질문 {meta['n_queries']}개 · 눈 비교 질문 {meta['n_drafts']}개",
         "- 벡터 검색만 (BM25 · 필터 없음), 코사인 유사도 전수 비교", "",
         "## 품질: 작품 찾기 질문", "",
@@ -226,6 +228,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--models", default=",".join(c.key for c in CANDIDATES),
                    help=f"쉼표로 구분. 고를 수 있는 값: {', '.join(BY_KEY)}")
     p.add_argument("--corpus-size", type=int, default=None, help="작품 수를 줄여서 빨리 볼 때. 정답 작품은 항상 포함")
+    p.add_argument("--embed-text", choices=list(EMBED_TEXTS), default="v0",
+                   help="작품 글 조합 (AI-04b 후보). v0 = 장르 · 유형 · 해시태그 · 설명")
     p.add_argument("--max-seq-len", type=int, default=512)
     p.add_argument("--batch-size", type=int, default=16)
     p.add_argument("--latency-samples", type=int, default=50)
@@ -250,17 +254,18 @@ def main(argv: list[str] | None = None) -> None:
     if missing:
         print(f"경고: 작품 목록에 없는 정답 작품 {len(missing)}개. 해당 질문은 뺀다", file=sys.stderr)
         queries = [q for q in queries if not set(q["target_work_ids"]) & missing]
-    texts = [embed_text_v0(w) for w in corpus]
+    texts = [EMBED_TEXTS[args.embed_text](w) for w in corpus]
     chash = corpus_hash(texts)
 
     started = datetime.now()
-    out = args.out_dir / started.strftime("%Y%m%d-%H%M%S")
+    out = args.out_dir / f"{started.strftime('%Y%m%d-%H%M%S')}-{args.embed_text}"
     out.mkdir(parents=True, exist_ok=True)
     meta = {
         "started": started.isoformat(timespec="seconds"),
         "machine": f"{platform.processor() or platform.machine()} · RAM {psutil.virtual_memory().total / 2**30:.1f}GB · "
                    f"torch 스레드 {torch.get_num_threads()}",
-        "corpus_size": len(corpus), "corpus_hash": chash, "max_seq_len": args.max_seq_len,
+        "corpus_size": len(corpus), "corpus_hash": chash, "embed_text": args.embed_text,
+        "max_seq_len": args.max_seq_len,
         "n_queries": len(queries), "n_drafts": len(drafts), "hf_home": os.environ.get("HF_HOME"),
     }
     results = []

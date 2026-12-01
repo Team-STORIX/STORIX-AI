@@ -4,6 +4,7 @@
 workId · title · worksType · genre · description · hashtags · platforms · nicknames ...
 
 embed_text 는 모델끼리 비교하려고 고정한 임시 규칙(v0)이다. 실제 규칙은 AI-04b 에서 정한다.
+AI-04b 후보 조합은 EMBED_TEXTS 에 두고 compare 의 --embed-text 로 고른다.
 """
 
 import gzip
@@ -19,12 +20,34 @@ def load_works(path: Path) -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
+def _head(work: dict) -> str:
+    return " · ".join(v for v in (work.get("genre"), work.get("worksType")) if v)
+
+
+def _tags(work: dict) -> str:
+    return " ".join(f"#{t}" for t in (work.get("hashtags") or []))
+
+
+def _desc(work: dict) -> str:
+    return (work.get("description") or "").strip()
+
+
+def _join(*parts: str) -> str:
+    return "\n".join(part for part in parts if part)
+
+
 def embed_text_v0(work: dict) -> str:
     """장르 · 작품 유형 · 해시태그 · 설명. 제목은 넣지 않는다 (제목 검색은 BM25 몫)."""
-    head = " · ".join(v for v in (work.get("genre"), work.get("worksType")) if v)
-    tags = " ".join(f"#{t}" for t in (work.get("hashtags") or []))
-    desc = (work.get("description") or "").strip()
-    return "\n".join(part for part in (head, tags, desc) if part)
+    return _join(_head(work), _tags(work), _desc(work))
+
+
+# AI-04b 후보. 같은 모델로 조합만 바꿔 비교한다
+EMBED_TEXTS = {
+    "v0": embed_text_v0,
+    "desc": lambda w: _desc(w),  # 설명만
+    "tags_desc": lambda w: _join(_tags(w), _desc(w)),  # 해시태그 + 설명
+    "title_v0": lambda w: _join((w.get("title") or "").strip(), embed_text_v0(w)),  # 제목도 넣으면 나아지나
+}
 
 
 def usable(work: dict, min_desc: int = 0) -> bool:

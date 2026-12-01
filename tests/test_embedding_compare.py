@@ -1,7 +1,7 @@
 """임베딩 비교(eval/embedding)의 점수 계산 · 작품 글 만들기. torch 없이 도는 부분만 본다."""
 
 from eval.embedding.metrics import bootstrap_ci, first_rank, hits, paired_win_rate, reciprocal, summarize
-from eval.embedding.works import build_corpus, corpus_hash, embed_text_v0
+from eval.embedding.works import EMBED_TEXTS, build_corpus, corpus_hash, embed_text_v0
 
 
 def test_first_rank_finds_earliest_target():
@@ -41,6 +41,14 @@ def test_embed_text_v0_skips_title_and_empty_parts():
     assert "제목" not in text
     assert text == "G · T\n#a #b\n설명"
     assert embed_text_v0({"workId": 2, "description": "설명만"}) == "설명만"
+
+
+def test_embed_text_variants():
+    work = {"workId": 1, "title": " 제목 ", "genre": "G", "worksType": "T", "hashtags": ["a"], "description": "설명"}
+    assert EMBED_TEXTS["v0"](work) == "G · T\n#a\n설명"
+    assert EMBED_TEXTS["desc"](work) == "설명"
+    assert EMBED_TEXTS["tags_desc"](work) == "#a\n설명"
+    assert EMBED_TEXTS["title_v0"](work) == "제목\nG · T\n#a\n설명"
 
 
 def test_build_corpus_keeps_targets_and_skips_empty_description():
