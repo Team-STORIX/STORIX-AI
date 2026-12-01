@@ -18,7 +18,8 @@
 | `search_es.py` | `CandidateFinder` 의 ES 구현 (별칭 `works_ai`). 연결 안 되면 `SEARCH_UNAVAILABLE` |
 | `pipeline/search.py` | 제목 → 작품 ID, ②③ 필터 · 검색 (AI-07 자리). `CandidateFinder` 를 바꿔 끼운다 |
 | `pipeline/answer.py` | ⑦ Sonnet 스트리밍 답변, `recommend_works` 검증, 후보 밖 작품 거르기 |
-| `pipeline/prompt.py` | 시스템 프롬프트 · 도구 · 질문 턴 (AI-09a 에서 `prompts/` 로) |
+| `pipeline/prompt.py` | `prompts/` 의 시스템 프롬프트 · 질문 턴을 읽어 조립, `recommend_works` 도구 정의 |
+| `pipeline/fixed_text.py` | 서버 고정 문구: 결과 없음 · 범위 밖 · 작품 없음 |
 | `pipeline/run.py` | 순서 정의: extract → 제목 찾기 → search → answer. 범위 밖 · 작품 없음은 고정 문구로 끝냄 |
 
 질문 하나가 끝나면(끊겨도) `search finished` 요약 로그 한 줄: 상태, 단계별 시간(`stageMs`: 조건 추출 · 제목 찾기 · 검색 · 답변 첫 글자 · 답변), 조건 enum 값 · 건수, 후보 · 추천 수, 모델 사용량. 질문 원문 · 키워드 글자는 남기지 않는다

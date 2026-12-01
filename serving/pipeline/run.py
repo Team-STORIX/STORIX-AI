@@ -25,15 +25,11 @@ from schemas.search import SearchStreamRequest
 from serving.config import Settings
 from serving.pipeline.answer import AnswerDone, Answerer, TextDelta, to_recommended
 from serving.pipeline.extract import ConditionExtractor, extract
+from serving.pipeline.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
 from serving.pipeline.search import CandidateFinder, SearchUnavailable, resolve_titles, search, work_not_found
 from serving.pipeline.state import SearchState
 
 log = logging.getLogger(__name__)
-
-NO_CANDIDATE_TEXT = "딱 맞는 작품을 못 찾았어요. 장르나 분위기, 기억나는 장면을 조금 더 알려 주시겠어요?"
-# 모델이 아니라 서버 고정 문구 (범위 밖 · 작품 없음은 LLM 답변을 만들지 않는다)
-OFF_TOPIC_TEXT = "저는 웹툰 · 웹소설 작품 찾기를 도와드려요. 찾고 싶은 작품의 장르나 줄거리, 기억나는 장면을 알려 주세요."
-WORK_NOT_FOUND_TEXT = "말씀하신 작품을 STORIX 에서 찾지 못했어요. 작품 추가를 요청해 주시면 확인해 볼게요."
 
 
 @contextmanager

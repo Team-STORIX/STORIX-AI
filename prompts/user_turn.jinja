@@ -1,0 +1,24 @@
+[후보 작품]
+{% for c in candidates %}
+- workId={{ c.work_id }} | {{ c.title }} | {{ c.works_type }} | 장르 {{ c.genre or "-" }}{% if c.adult %} | 19금{% endif %}{% if c.platforms %} | 플랫폼 {{ c.platforms | join(", ") }}{% endif %}{% if c.authors %} | 작가 {{ c.authors | join(", ") }}{% endif %} | 태그 {{ c.tags | join(", ") if c.tags else "-" }}
+  {{ c.description | trim }}
+{% endfor %}
+{% if summary %}
+
+[이번 검색 조건] {{ summary }}
+{% endif %}
+{% if context.shown_work_ids %}
+
+[이미 보여 준 작품] {{ context.shown_work_ids | join(", ") }} — 다시 추천하지 마
+{% endif %}
+{% if context.conditions %}
+
+[사용자가 붙인 조건] {{ context.conditions | join(" / ") }}
+{% endif %}
+{% if not policy.adult_verified %}
+
+[정책] 사용자는 성인 인증 전이라 19금 작품 표지가 가려져 보인다. 19금 작품 표지를 보여 달라거나 묘사해 달라고 하면 성인 인증 후 볼 수 있다고만 안내하고, 표지 내용은 말하지 마
+{% endif %}
+
+[질문]
+{{ question }}
