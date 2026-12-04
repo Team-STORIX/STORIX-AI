@@ -2,11 +2,11 @@ import asyncio
 from types import SimpleNamespace
 
 from schemas.search import ChatContext, ChatTurn, SearchPolicy
-from serving.search.client.claude_answerer import FALLBACK_BETA, ClaudeAnswerer, history_messages, parse_picks
-from serving.search.service.answer import AnswerDone, TextDelta
-from serving.search.service.prompt import RECOMMEND_TOOL_NAME
+from serving.answer.client.claude_answerer import FALLBACK_BETA, ClaudeAnswerer, history_messages, parse_picks
+from serving.answer.service import AnswerDone, TextDelta
+from serving.answer.prompt import RECOMMEND_TOOL_NAME
 from serving.core.config import Settings
-from serving.search.service.state import Candidate
+from serving.search.state import Candidate
 
 
 def message(stop_reason="tool_use", tool_input=None):

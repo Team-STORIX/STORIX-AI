@@ -38,7 +38,7 @@ Claude Code · Codex 같은 AI 도구가 같이 읽는 규칙 원본이다. `CLA
 
 | 폴더 | 내용 |
 | --- | --- |
-| `serving/` | 검색 API. `core/`(설정 · 로그 · 보안 · 카탈로그) + 도메인 `search/`(api · client · service 계층). 구조는 [serving/README.md](serving/README.md) |
+| `serving/` | 검색 API. `core/`(공통) + 도메인 `chat/`(대화 한 턴) · `search/`(조건 · 후보) · `answer/`(답변 생성). 구조 · 파일 이름 규칙은 [serving/README.md](serving/README.md) |
 | `indexing/` | 작품 색인 스크립트, 증분 색인 로직 |
 | `prompts/` | 답변 프롬프트 `system.md` · `user_turn.jinja` |
 | `eval/` | 채점 스크립트. 평가 세트 원본은 커밋하지 않음 |

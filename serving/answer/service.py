@@ -1,6 +1,6 @@
 """⑦ 답변 서비스. 답변기 인터페이스(Answerer) · 스트림 조각 타입 · 추천 결과 정리(to_recommended).
 
-Claude(Sonnet) 스트리밍 구현은 serving/search/client/claude_answerer.py.
+Claude(Sonnet) 스트리밍 구현은 serving/answer/client/claude_answerer.py.
 """
 
 from collections.abc import AsyncIterator
@@ -11,7 +11,7 @@ from schemas.common import ClueSource
 from schemas.events import MatchedClue, RecommendedWork, Usage
 from schemas.search import ChatContext, SearchPolicy
 from schemas.tools import RecommendPick
-from serving.search.service.state import Candidate
+from serving.search.state import Candidate
 
 MAX_WORKS = 5
 

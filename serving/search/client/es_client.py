@@ -1,4 +1,4 @@
-"""③ 검색을 ES(works_ai 별칭)로. CandidateFinder 구현. 쿼리 본문은 serving/search/service/query.py 가 만든다.
+"""③ 검색을 ES(works_ai 별칭)로. CandidateFinder 구현. 쿼리 본문은 serving/search/query.py 가 만든다.
 
 ES 에 연결이 안 되거나 인덱스가 없으면 SearchUnavailable → SSE error(SEARCH_UNAVAILABLE).
 """
@@ -9,9 +9,9 @@ from elasticsearch import AsyncElasticsearch, ConnectionError, ConnectionTimeout
 
 from serving.core.catalog import Catalog
 from serving.core.config import Settings
-from serving.search.service.query import ALIAS, build_query, pick_title_hits, shown_referent_query, title_queries
-from serving.search.service.candidates import SearchUnavailable
-from serving.search.service.state import Candidate, SearchState
+from serving.search.query import ALIAS, build_query, pick_title_hits, shown_referent_query, title_queries
+from serving.search.candidates import SearchUnavailable
+from serving.search.state import Candidate, SearchState
 
 log = logging.getLogger(__name__)
 

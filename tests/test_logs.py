@@ -8,10 +8,10 @@ import logging
 from schemas.search import SearchPolicy, SearchStreamRequest
 from serving.core.config import Settings
 from serving.core.logs import JsonFormatter, bind, bound, setup_logging
-from serving.search.service.answer import AnswerDone, TextDelta
-from serving.search.service.extract import NoConditionExtractor
-from serving.search.service.usecase import handle_question
-from serving.search.service.state import Candidate
+from serving.answer.service import AnswerDone, TextDelta
+from serving.search.extract import NoConditionExtractor
+from serving.chat.service import handle_question
+from serving.search.state import Candidate
 
 QUESTION = "비밀스러운 은발 꼬마 육아물"
 
@@ -100,7 +100,7 @@ def summary(handler: Capture) -> dict:
 
 
 def test_summary_log_has_stages_and_no_question_text():
-    handler = capture("serving.search.service.usecase")
+    handler = capture("serving.chat.service")
     settings = Settings(internal_token="t")
 
     async def go():
@@ -115,7 +115,7 @@ def test_summary_log_has_stages_and_no_question_text():
 
 
 def test_summary_log_when_client_disconnects():
-    handler = capture("serving.search.service.usecase")
+    handler = capture("serving.chat.service")
     settings = Settings(internal_token="t")
 
     async def go():

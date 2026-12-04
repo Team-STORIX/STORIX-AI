@@ -5,15 +5,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 
+from serving.chat.api import router as chat_router
+from serving.chat.dependencies import get_anthropic_client
 from serving.core.catalog import load_catalog
 from serving.core.config import get_settings
 from serving.core.logs import setup_logging
 from serving.core.security import require_internal_token
-from serving.search.api.router import get_anthropic_client
-from serving.search.api.router import router as search_router
+from serving.search.candidates import NotReadyCandidateFinder
 from serving.search.client.claude_extractor import ClaudeConditionExtractor
-from serving.search.client.es import EsCandidateFinder, es_client
-from serving.search.service.candidates import NotReadyCandidateFinder
+from serving.search.client.es_client import EsCandidateFinder, es_client
 
 
 @asynccontextmanager
@@ -43,7 +43,7 @@ def create_app() -> FastAPI:
     def internal_ping() -> dict[str, str]:
         return {"status": "OK"}
 
-    app.include_router(search_router)
+    app.include_router(chat_router)
     return app
 
 
