@@ -40,7 +40,7 @@ Claude Code · Codex 같은 AI 도구가 같이 읽는 규칙 원본이다. `CLA
 | --- | --- |
 | `serving/` | 검색 API, 파이프라인 단계 ①~⑦, 답변 레이어, SSE 변환 |
 | `indexing/` | 작품 색인 스크립트, 증분 색인 로직 |
-| `prompts/` | `system.md` · `examples.md` · `user_turn.jinja` |
+| `prompts/` | 답변 프롬프트 `system.md` · `user_turn.jinja` |
 | `eval/` | 채점 스크립트. 평가 세트 원본은 커밋하지 않음 |
 | `schemas/` | API · SSE · 색인 결과 · 채점 결과 형식 |
 | `docs/` | 설계 문서와 결정 기록 |

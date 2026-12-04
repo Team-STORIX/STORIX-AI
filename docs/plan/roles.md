@@ -48,8 +48,8 @@
 | AI-07b | ③ 검색 쿼리. 1차: 키워드(BM25) + 필터. 2차: 벡터(kNN) + RRF 로 하이브리드. 결과 `Candidate` 에 ES 의 platforms 채움 | 1단계 | 이수아 | AI-04c | ✅ 1차 [#55](https://github.com/Team-STORIX/STORIX-AI/pull/55), dev 에서 질문 → 추천 확인 |
 | AI-08a | ⑦ Sonnet 스트리밍 호출, 도구 입력 조각 모으기 · 파싱, 끊김 · 타임아웃 처리 | 1단계 | 이수아 | AI-02 | ✅ [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) |
 | AI-08b | ⑦ 5개 고르는 규칙, `recommend_works` 도구 스키마(작품 ID · 추천 이유 · 일치 단서), 답변 품질. 스키마는 같이, 규칙 · 품질은 이채연 | 1단계 | 이채연 · 이수아 | AI-07b · AI-09a | 🟡 [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) 도구 스키마 초안 |
-| AI-09a | 프롬프트 `system.md` · `examples.md` · `user_turn.jinja`, ~해요체 | 0단계 | 이채연 | - | |
-| AI-09b | 범위 밖 · 결과 없음 · 오류 고정 문구 (기획과 같이) | 0단계 | 이채연 | - | |
+| AI-09a | 프롬프트 `system.md` · `examples.md` · `user_turn.jinja`, ~해요체 | 0단계 | 이채연 | - | ✅ [#75](https://github.com/Team-STORIX/STORIX-AI/pull/75) system.md · user_turn.jinja (예시는 평가와 같이) |
+| AI-09b | 범위 밖 · 결과 없음 · 오류 고정 문구 (기획과 같이) | 0단계 | 이채연 | - | ✅ [#75](https://github.com/Team-STORIX/STORIX-AI/pull/75) |
 | AI-10 | Claude 스트림 → STORIX SSE 변환, heartbeat · 오류 처리 | 1단계 | 이수아 | AI-02 | ✅ [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) |
 | AI-11a | 최근 25개 대화 · 보여 준 작품 · 사용자 조건 저장과 전달 | 1단계 | 이수아 | BE-01 | ✅ [BE#460](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/460) |
 | AI-11b | 전달받은 맥락을 프롬프트 · 검색 조건에 반영 | 1단계 | 이채연 | AI-11a · AI-08b | |
