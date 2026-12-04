@@ -12,8 +12,8 @@ import anthropic
 from schemas.events import Usage
 from schemas.search import ChatContext
 from serving.core.config import Settings
-from serving.search.service.conditions import Catalog, Conditions, ExtractResult, output_schema, parse_conditions
-from serving.search.service.extract import shown_ids, system_prompt, user_message
+from serving.search.conditions import Catalog, Conditions, ExtractResult, output_schema, parse_conditions
+from serving.search.extract import shown_ids, system_prompt, user_message
 
 log = logging.getLogger(__name__)
 

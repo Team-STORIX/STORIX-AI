@@ -12,11 +12,11 @@ from schemas.index import IndexWork
 from schemas.search import ChatContext, ChatTurn, SearchPolicy, SearchStreamRequest
 from serving.core.catalog import load_catalog_file
 from serving.core.config import Settings
-from serving.search.service import query
-from serving.search.service.conditions import Adult, Conditions
-from serving.search.service.query import build_query, query_text, shown_referent_query, title_queries
-from serving.search.service.candidates import SearchUnavailable
-from serving.search.service.state import SearchState
+from serving.search import query
+from serving.search.conditions import Adult, Conditions
+from serving.search.query import build_query, query_text, shown_referent_query, title_queries
+from serving.search.candidates import SearchUnavailable
+from serving.search.state import SearchState
 from tests.conftest import CATALOG_FILE
 
 CATALOG = load_catalog_file(CATALOG_FILE)
@@ -105,7 +105,7 @@ def finder():
         pytest.skip("STORIX_AI_TEST_ES_URL 없음")
     from elasticsearch import Elasticsearch
 
-    from serving.search.client.es import EsCandidateFinder, es_client
+    from serving.search.client.es_client import EsCandidateFinder, es_client
 
     sync = Elasticsearch(ES_URL)
     if sync.indices.exists_alias(name=es_index.ALIAS):
@@ -199,7 +199,7 @@ def test_resolve_titles_exact_alias_spacing_and_missing(finder):
 
 
 def test_es_down_is_search_unavailable():
-    from serving.search.client.es import EsCandidateFinder, es_client
+    from serving.search.client.es_client import EsCandidateFinder, es_client
 
     settings = Settings(internal_token="t", es_url="http://127.0.0.1:9", es_timeout_seconds=0.5)
 
@@ -223,7 +223,7 @@ def test_es_down_is_search_unavailable():
     ("말고", ""),
 ])
 def test_drop_negated(question, expected):
-    from serving.search.service.query import drop_negated
+    from serving.search.query import drop_negated
     assert drop_negated(question) == expected
 
 
@@ -239,7 +239,7 @@ def test_keywords_only_rank_inside_narrowed_filters():
 
 
 def test_pick_title_hits_keeps_same_title_only():
-    from serving.search.service.query import pick_title_hits
+    from serving.search.query import pick_title_hits
     hits = [{"_id": "1", "_source": {"title": "헤테로 연프에서 전애인과 만날 확률"}},
             {"_id": "2", "_source": {"title": "헤테로 연프에서 전애인과 만날확률"}},
             {"_id": "3", "_source": {"title": "헤테로 연프 외전"}}]
@@ -257,6 +257,6 @@ def test_reference_weight_drops_when_keywords():
 
 
 def test_answer_prompt_has_search_summary():
-    from serving.search.service.prompt import user_turn
+    from serving.answer.prompt import user_turn
     text = user_turn("q", [], ChatContext(), SearchPolicy(adult_default=False, adult_verified=True), "장르 BL · 찾는 소재 · 분위기 초딩공")
     assert "[이번 검색 조건] 장르 BL" in text

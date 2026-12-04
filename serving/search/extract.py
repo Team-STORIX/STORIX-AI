@@ -8,9 +8,8 @@ Claude(Haiku) 호출 구현은 serving/search/client/claude_extractor.py.
 from typing import Protocol
 
 from schemas.search import ChatContext
-from serving.search.service.conditions import Catalog, ExtractResult
-from serving.search.service.prompt import conditions_line
-from serving.search.service.state import SearchState
+from serving.search.conditions import Catalog, ExtractResult
+from serving.search.state import SearchState
 
 # 바이트가 바뀌면 캐시가 깨진다. 요청마다 바뀌는 값(질문 · 대화)은 user 메시지에만 넣는다
 INSTRUCTIONS = """너는 웹툰 · 웹소설 팬덤 앱 STORIX 의 작품 검색에서 질문을 검색 조건으로 바꾸는 단계야.
@@ -52,6 +51,11 @@ def shown_ids(context: ChatContext, limit: int) -> set[int]:
     for turn in recent_turns(context, limit):
         ids.update(turn.work_ids)
     return ids
+
+
+def conditions_line(context: ChatContext) -> list[str]:
+    """사용자가 붙인 조건 한 줄 (답변 쪽은 prompts/user_turn.jinja 에 같은 줄이 있다)."""
+    return ["", f"[사용자가 붙인 조건] {' / '.join(context.conditions)}"] if context.conditions else []
 
 
 def user_message(question: str, context: ChatContext, limit: int) -> str:

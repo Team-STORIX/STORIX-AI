@@ -4,7 +4,7 @@ import re
 from dataclasses import replace
 from typing import Protocol
 
-from serving.search.service.state import Candidate, SearchState
+from serving.search.state import Candidate, SearchState
 
 
 class SearchUnavailable(Exception):

@@ -11,9 +11,9 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from schemas.search import ChatContext, SearchPolicy
 from schemas.tools import RecommendWorksInput
-from serving.search.service.state import Candidate
+from serving.search.state import Candidate
 
-PROMPTS_DIR = Path(__file__).resolve().parents[3] / "prompts"
+PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
 RECOMMEND_TOOL_NAME = "recommend_works"
 
 
@@ -46,11 +46,6 @@ def recommend_tool() -> dict:
         "eager_input_streaming": True,
         "input_schema": RecommendWorksInput.model_json_schema(by_alias=True),
     }
-
-
-def conditions_line(context: ChatContext) -> list[str]:
-    """사용자가 붙인 조건 한 줄. 조건 추출 프롬프트가 쓴다 (답변은 user_turn.jinja 에 같은 줄이 있다)."""
-    return ["", f"[사용자가 붙인 조건] {' / '.join(context.conditions)}"] if context.conditions else []
 
 
 def user_turn(question: str, candidates: list[Candidate], context: ChatContext, policy: SearchPolicy,

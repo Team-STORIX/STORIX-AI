@@ -23,11 +23,11 @@ from schemas.events import (
 )
 from schemas.search import SearchStreamRequest
 from serving.core.config import Settings
-from serving.search.service.answer import AnswerDone, Answerer, TextDelta, to_recommended
-from serving.search.service.extract import ConditionExtractor, extract
-from serving.search.service.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
-from serving.search.service.candidates import CandidateFinder, SearchUnavailable, find_candidates, resolve_titles, work_not_found
-from serving.search.service.state import SearchState
+from serving.answer.service import AnswerDone, Answerer, TextDelta, to_recommended
+from serving.search.extract import ConditionExtractor, extract
+from serving.chat.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
+from serving.search.candidates import CandidateFinder, SearchUnavailable, find_candidates, resolve_titles, work_not_found
+from serving.search.state import SearchState
 
 log = logging.getLogger(__name__)
 

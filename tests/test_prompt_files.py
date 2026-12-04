@@ -1,9 +1,9 @@
 """prompts/ 파일로 옮긴 답변 프롬프트 (AI-09a). 글 내용이 아니라 조립 결과의 모양을 지킨다."""
 
 from schemas.search import ChatContext, SearchPolicy
-from serving.search.service.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
-from serving.search.service.prompt import PROMPTS_DIR, SYSTEM_PROMPT, user_turn
-from serving.search.service.state import Candidate
+from serving.chat.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
+from serving.answer.prompt import PROMPTS_DIR, SYSTEM_PROMPT, user_turn
+from serving.search.state import Candidate
 
 
 def policy(verified: bool) -> SearchPolicy:
