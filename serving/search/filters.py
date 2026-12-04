@@ -11,7 +11,7 @@
 | 이미 보여 준 · 빼 달라고 한 작품 | 대화 맥락 · 질문 조건 | 찾는 작품(target)은 다시 보여 줘도 됨 |
 | 빼는 소재 · 분위기 | 질문 조건. 태그에 있으면 뺀다 | |
 
-필드 이름은 indexing/works_ai_index.json 과 같다 (tests/test_filters.py 가 확인).
+필드 이름은 indexing/works_ai_index.json 과 같다 (tests/search/test_filters.py 가 확인).
 """
 
 from dataclasses import dataclass, field
