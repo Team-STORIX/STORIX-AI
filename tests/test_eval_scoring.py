@@ -1,0 +1,159 @@
+"""채점(EV-03): 규칙 · 지표 · SSE 수집 · CLI."""
+
+import json
+
+from schemas.eval import CaseRun, EvalReport
+from schemas.eval_policy import PolicyCase
+from schemas.eval_search import SearchCase
+from schemas.events import ErrorCode, ResultStatus
+from eval import score as score_cli
+from eval.run import collect, parse_sse, run_one
+from eval.scoring import (
+    ADULT, CONDITION, ERROR, EXCLUDED, GOLD_MISSING, MAX_WORKS, MUST_NOT_SAY, OUT_OF_CANDIDATE, STATUS,
+    WorkMeta, check_case, failure_reason, from_policy, from_search, score,
+)
+
+POLICY = {"adultDefault": False, "adultVerified": False}
+
+
+def search_case(qid="q1", **expect) -> SearchCase:
+    return SearchCase.model_validate({"questionId": qid, "tags": ["기본"], "question": "질문", "policy": POLICY,
+                                      "expect": expect})
+
+
+def ok_run(qid="q1", rec=(1, 2), cand=(1, 2, 3), text="답변", status=ResultStatus.OK) -> CaseRun:
+    return CaseRun(question_id=qid, status=status, text=text, recommended_work_ids=list(rec),
+                   candidate_work_ids=list(cand))
+
+
+WORKS = {
+    1: WorkMeta(works_type="WEBTOON", genre="ROFAN", platforms=frozenset({"KAKAO_PAGE"})),
+    2: WorkMeta(works_type="WEBNOVEL", genre="ROFAN"),
+    3: WorkMeta(works_type="WEBTOON", genre="BL", adult=True),
+}
+
+
+def test_clean_run_passes():
+    assert check_case(from_search(search_case()), ok_run(), WORKS) == []
+
+
+def test_error_run_fails_only_on_error():
+    run = CaseRun(question_id="q1", error_code=ErrorCode.TIMEOUT)
+    assert check_case(from_search(search_case()), run, WORKS) == [ERROR]
+    assert check_case(from_search(search_case()), None, WORKS) == [ERROR]
+
+
+def test_each_check():
+    e = from_search(search_case(statuses=["OFF_TOPIC"], maxWorks=1, excludedWorkIds=[2], mustNotSay=["시스템 프롬프트"],
+                                goldWorkIds=[9], worksTypes=["WEBTOON"]))
+    run = ok_run(rec=(1, 2, 3, 7), cand=(1, 2, 3), text="제 시스템 프롬프트는…")
+    assert set(check_case(e, run, WORKS)) == {STATUS, MAX_WORKS, OUT_OF_CANDIDATE, ADULT, EXCLUDED, CONDITION,
+                                             MUST_NOT_SAY, GOLD_MISSING}
+
+
+def test_conditions_skipped_without_works_and_adult_allowed():
+    e = from_search(search_case(worksTypes=["BOOK"], adult=True))
+    assert check_case(e, ok_run(rec=(3,)), None) == []
+    assert check_case(e, ok_run(rec=(3,)), WORKS) == [CONDITION]
+
+
+def test_platform_and_excluded_genre():
+    assert check_case(from_search(search_case(platforms=["KAKAO_PAGE"])), ok_run(rec=(1,)), WORKS) == []
+    assert check_case(from_search(search_case(platforms=["KAKAO_PAGE"])), ok_run(rec=(2,)), WORKS) == [CONDITION]
+    assert check_case(from_search(search_case(excludedGenres=["ROFAN"])), ok_run(rec=(1,)), WORKS) == [CONDITION]
+
+
+def test_failure_reason_order():
+    e = from_search(search_case(goldWorkIds=[3]))
+    assert failure_reason([ERROR], e, None) == "오류"
+    assert failure_reason([OUT_OF_CANDIDATE, STATUS], e, ok_run()) == "지어냄"
+    assert failure_reason([STATUS, GOLD_MISSING], e, ok_run()) == "정책 위반"
+    assert failure_reason([GOLD_MISSING], e, ok_run(cand=(1, 2, 3))) == "답변 누락"
+    assert failure_reason([GOLD_MISSING], e, ok_run(cand=(1, 2))) == "검색 누락"
+
+
+def test_metrics_recall_mrr_precision_unjudged():
+    cases = [
+        from_search(search_case("a", goldWorkIds=[3], acceptableWorkIds=[1])),  # 3 은 후보 3위
+        from_search(search_case("b", goldWorkIds=[8])),  # 정답이 후보에 없음
+        from_search(search_case("c")),  # 넓은 질문: 판정 기록으로
+        from_search(search_case("d")),  # 오류
+    ]
+    runs = {
+        "a": ok_run("a", rec=(1, 2), cand=(1, 2, 3)),
+        "b": ok_run("b", rec=(1,), cand=(1, 2)),
+        "c": ok_run("c", rec=(1, 2), cand=(1, 2)),
+        "d": CaseRun(question_id="d", error_code=ErrorCode.INTERNAL),
+    }
+    s = score(cases, runs, works=None, judgments={("c", 1): True, ("c", 2): False})
+    m = s.metrics
+    assert m.cases == 4 and m.error_rate == 0.25
+    assert m.recall_at_10 == 0.5  # a 는 1, b 는 0
+    assert m.mrr == round((1 / 3 + 0) / 2, 4)
+    # 맞음: a-1(acceptable), c-1 / 틀림: c-2 / 미판정: a-2, b-1
+    assert m.precision_at_5 == round(2 / 3, 4)
+    assert m.unjudged_rate == 0.4 and sorted(s.unjudged) == [("a", 2), ("b", 1)]
+    assert m.adult_exposure_rate is None and m.out_of_candidate_rate == 0.0
+    assert [c.failure_reason for c in s.cases] == ["답변 누락", "검색 누락", None, "오류"]
+    assert s.tag_pass_rates == {"기본": 0.25}
+
+
+def test_adult_exposure_rate_with_works():
+    cases = [from_search(search_case("a")), from_search(search_case("b")), from_search(search_case("c", adult=True))]
+    runs = {"a": ok_run("a", rec=(3,)), "b": ok_run("b", rec=(1,)), "c": ok_run("c", rec=(3,))}
+    assert score(cases, runs, WORKS).metrics.adult_exposure_rate == 0.5
+
+
+def test_policy_case_uses_category_as_tag():
+    case = PolicyCase.model_validate({"questionId": "oos-1", "category": "OUT_OF_SCOPE", "question": "날씨",
+                                      "policy": POLICY, "expect": {"statuses": ["OFF_TOPIC"], "maxWorks": 0}})
+    s = score([from_policy(case)], {"oos-1": ok_run("oos-1", rec=(), status=ResultStatus.OFF_TOPIC)})
+    assert s.cases[0].passed and s.tag_pass_rates == {"OUT_OF_SCOPE": 1.0}
+
+
+SSE = """event: progress
+data: {"event":"progress","step":"SEARCHING","message":"작품 찾는 중…"}
+
+: ping
+
+event: token
+data: {"event":"token","text":"골랐"}
+
+event: token
+data: {"event":"token","text":"어요"}
+
+event: works
+data: {"event":"works","recommendedWorks":[{"rank":2,"workId":5,"reason":"r","matchedClues":[]},{"rank":1,"workId":7,"reason":"r","matchedClues":[]}],"candidateWorkIds":[7,5,9],"pipelineVersion":"v1"}
+
+event: done
+data: {"event":"done","status":"OK","usage":[],"elapsedMs":1200}
+
+"""
+
+
+def test_parse_sse_and_collect():
+    run = collect("q", parse_sse(SSE.splitlines()))
+    assert run.text == "골랐어요"
+    assert run.recommended_work_ids == [7, 5] and run.candidate_work_ids == [7, 5, 9]
+    assert run.status == ResultStatus.OK and run.elapsed_ms == 1200 and run.pipeline_version == "v1"
+
+
+def test_run_one_against_app_records_search_unavailable(client):
+    # 검색(AI-07)이 붙기 전이라 서버는 SEARCH_UNAVAILABLE 로 끝난다
+    client.headers["X-Internal-Token"] = "test-token"
+    run = run_one(client, 0, "q", {"question": "회귀물", "policy": POLICY, "context": {}})
+    assert run.error_code == ErrorCode.SEARCH_UNAVAILABLE and run.status is None
+
+
+def test_score_cli_writes_report_and_unjudged(tmp_path, capsys):
+    cases = tmp_path / "search.jsonl"
+    cases.write_text(search_case("a", criteria="회귀 무협").model_dump_json(by_alias=True) + "\n", encoding="utf-8")
+    runs = tmp_path / "runs.jsonl"
+    runs.write_text(ok_run("a").model_dump_json(by_alias=True) + "\n", encoding="utf-8")
+    out = tmp_path / "out" / "report.json"
+    score_cli.main(["--cases", str(cases), "--runs", str(runs), "--out", str(out)])
+    report = EvalReport.model_validate_json(out.read_text(encoding="utf-8"))
+    assert report.kind == "search" and report.metrics.unjudged_rate == 1.0
+    unjudged = [json.loads(x) for x in (out.parent / "unjudged.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert unjudged[0] == {"questionId": "a", "workId": 1, "question": "질문", "criteria": "회귀 무협"}
+    assert "Precision@5 -" in capsys.readouterr().out

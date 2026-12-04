@@ -1,5 +1,16 @@
 {
   "$defs": {
+    "ErrorCode": {
+      "enum": [
+        "TIMEOUT",
+        "LLM_UNAVAILABLE",
+        "SEARCH_UNAVAILABLE",
+        "INVALID_REQUEST",
+        "INTERNAL"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    },
     "EvalCase": {
       "additionalProperties": false,
       "properties": {
@@ -13,6 +24,28 @@
           },
           "title": "Tags",
           "type": "array"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResultStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "errorCode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "expectedWorkIds": {
           "items": {
@@ -39,6 +72,14 @@
           "title": "Passed",
           "type": "boolean"
         },
+        "failedChecks": {
+          "description": "떨어진 채점 항목",
+          "items": {
+            "type": "string"
+          },
+          "title": "Failedchecks",
+          "type": "array"
+        },
         "failureReason": {
           "anyOf": [
             {
@@ -49,15 +90,12 @@
             }
           ],
           "default": null,
-          "description": "검색 누락 · 지어냄 · 정책 위반 · 말투 등",
+          "description": "오류 · 지어냄 · 정책 위반 · 검색 누락 · 답변 누락 중 가장 앞선 원인. 검색 누락은 정답이 후보 10개에도 없음",
           "title": "Failurereason"
         }
       },
       "required": [
         "questionId",
-        "expectedWorkIds",
-        "candidateWorkIds",
-        "recommendedWorkIds",
         "passed"
       ],
       "title": "EvalCase",
@@ -65,24 +103,85 @@
     },
     "EvalMetrics": {
       "additionalProperties": false,
+      "description": "해당하는 질문이 없으면 None (예: 정답 작품을 적은 질문이 없으면 Recall@10 은 None).",
       "properties": {
-        "recallAt10": {
+        "cases": {
+          "minimum": 0,
+          "title": "Cases",
+          "type": "integer"
+        },
+        "passRate": {
           "maximum": 1,
           "minimum": 0,
-          "title": "Recallat10",
+          "title": "Passrate",
           "type": "number"
+        },
+        "errorRate": {
+          "description": "error 이벤트로 끝난 비율",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Errorrate",
+          "type": "number"
+        },
+        "recallAt10": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "정답 작품이 후보 10개 안에 든 비율 (검색)",
+          "title": "Recallat10"
         },
         "mrr": {
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Mrr",
-          "type": "number"
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "정답 작품의 후보 순위 역수 평균 (검색)",
+          "title": "Mrr"
         },
         "precisionAt5": {
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Precisionat5",
-          "type": "number"
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "추천 작품 중 맞는 비율. 판정 안 된 작품은 빼고 센다 (답변)",
+          "title": "Precisionat5"
+        },
+        "unjudgedRate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "추천 작품 중 아직 판정 안 된 비율. 높으면 precision_at_5 를 믿기 어렵다",
+          "title": "Unjudgedrate"
         },
         "outOfCandidateRate": {
           "description": "후보 밖 작품을 말한 비율",
@@ -92,27 +191,52 @@
           "type": "number"
         },
         "adultExposureRate": {
-          "description": "성인 작품이 나오면 안 되는 질문에서 나온 비율",
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Adultexposurerate",
-          "type": "number"
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "성인 작품이 나오면 안 되는 질문에서 나온 비율. 작품 정보가 없으면 None",
+          "title": "Adultexposurerate"
         }
       },
       "required": [
-        "recallAt10",
-        "mrr",
-        "precisionAt5",
-        "outOfCandidateRate",
-        "adultExposureRate"
+        "cases",
+        "passRate",
+        "errorRate",
+        "outOfCandidateRate"
       ],
       "title": "EvalMetrics",
       "type": "object"
+    },
+    "ResultStatus": {
+      "enum": [
+        "OK",
+        "NO_RESULT",
+        "WORK_NOT_FOUND",
+        "OFF_TOPIC"
+      ],
+      "title": "ResultStatus",
+      "type": "string"
     }
   },
   "additionalProperties": false,
-  "description": "채점 결과. PR 평가 · Hub 평가 게이트 · 출시 기준 측정이 같은 형식을 쓴다. 이채연과 같이 확정 전 초안.",
+  "description": "채점 결과. PR 평가 · Hub 평가 게이트 · 출시 기준 측정이 같은 형식을 쓴다.",
   "properties": {
+    "kind": {
+      "enum": [
+        "search",
+        "policy"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
     "pipelineVersion": {
       "title": "Pipelineversion",
       "type": "string"
@@ -129,6 +253,14 @@
     "metrics": {
       "$ref": "#/$defs/EvalMetrics"
     },
+    "tagPassRates": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "description": "태그 · 종류별 통과율",
+      "title": "Tagpassrates",
+      "type": "object"
+    },
     "cases": {
       "items": {
         "$ref": "#/$defs/EvalCase"
@@ -138,6 +270,7 @@
     }
   },
   "required": [
+    "kind",
     "pipelineVersion",
     "datasetVersion",
     "createdAt",

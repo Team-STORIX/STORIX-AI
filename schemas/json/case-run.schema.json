@@ -1,0 +1,149 @@
+{
+  "$defs": {
+    "ErrorCode": {
+      "enum": [
+        "TIMEOUT",
+        "LLM_UNAVAILABLE",
+        "SEARCH_UNAVAILABLE",
+        "INVALID_REQUEST",
+        "INTERNAL"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    },
+    "ResultStatus": {
+      "enum": [
+        "OK",
+        "NO_RESULT",
+        "WORK_NOT_FOUND",
+        "OFF_TOPIC"
+      ],
+      "title": "ResultStatus",
+      "type": "string"
+    },
+    "Usage": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "inputTokens": {
+          "title": "Inputtokens",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "title": "Outputtokens",
+          "type": "integer"
+        },
+        "cacheReadTokens": {
+          "default": 0,
+          "title": "Cachereadtokens",
+          "type": "integer"
+        },
+        "cacheWriteTokens": {
+          "default": 0,
+          "description": "캐시에 새로 쓴 입력 토큰. 일반 입력의 1.25배 가격 (5분 캐시)",
+          "title": "Cachewritetokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "inputTokens",
+        "outputTokens"
+      ],
+      "title": "Usage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "질문 한 건을 서버에 보내 받은 결과 (eval.run 출력, eval.score 입력).",
+  "properties": {
+    "questionId": {
+      "title": "Questionid",
+      "type": "string"
+    },
+    "status": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResultStatus"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "done 이벤트의 status. 오류면 None"
+    },
+    "errorCode": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "text": {
+      "default": "",
+      "description": "token 이벤트를 이어 붙인 답변 글",
+      "title": "Text",
+      "type": "string"
+    },
+    "recommendedWorkIds": {
+      "description": "추천 순위대로",
+      "items": {
+        "type": "integer"
+      },
+      "title": "Recommendedworkids",
+      "type": "array"
+    },
+    "candidateWorkIds": {
+      "description": "검색 후보 순위대로",
+      "items": {
+        "type": "integer"
+      },
+      "title": "Candidateworkids",
+      "type": "array"
+    },
+    "pipelineVersion": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pipelineversion"
+    },
+    "elapsedMs": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Elapsedms"
+    },
+    "usage": {
+      "items": {
+        "$ref": "#/$defs/Usage"
+      },
+      "title": "Usage",
+      "type": "array"
+    }
+  },
+  "required": [
+    "questionId"
+  ],
+  "title": "CaseRun",
+  "type": "object"
+}

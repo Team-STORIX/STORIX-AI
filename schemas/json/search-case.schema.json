@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "ChatContext": {
+      "additionalProperties": false,
+      "description": "대화방 단위 맥락. 최근 25턴까지.",
+      "properties": {
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/ChatTurn"
+          },
+          "maxItems": 25,
+          "title": "Turns",
+          "type": "array"
+        },
+        "shownWorkIds": {
+          "description": "이 대화방에서 이미 보여 준 작품",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Shownworkids",
+          "type": "array"
+        },
+        "conditions": {
+          "description": "사용자가 붙인 조건. 예: \"웹툰만\", \"19금 빼고\"",
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        }
+      },
+      "title": "ChatContext",
+      "type": "object"
+    },
+    "ChatTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "pattern": "^(user|assistant)$",
+          "title": "Role",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "workIds": {
+          "description": "이 턴에 보여 준 작품",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Workids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "role",
+        "text"
+      ],
+      "title": "ChatTurn",
+      "type": "object"
+    },
+    "ResultStatus": {
+      "enum": [
+        "OK",
+        "NO_RESULT",
+        "WORK_NOT_FOUND",
+        "OFF_TOPIC"
+      ],
+      "title": "ResultStatus",
+      "type": "string"
+    },
+    "SearchExpectation": {
+      "additionalProperties": false,
+      "description": "질문 한 건의 기대값. 정답 작품을 다 적지 않아도 채점되도록, 확인할 수 있는 것만 적는다.\n\n- 좁은 질문(정답이 몇 개로 정해짐): gold_work_ids → Recall@10 · MRR · 정답 누락\n- 넓은 질문(맞는 작품이 많음): 조건 칸 + criteria → 조건 위반은 자동, 나머지는 판정 기록(RelevanceJudgment)\n- 거절 · 결과 없음: statuses + max_works=0",
+      "properties": {
+        "statuses": {
+          "description": "이 중 하나면 통과",
+          "items": {
+            "$ref": "#/$defs/ResultStatus"
+          },
+          "minItems": 1,
+          "title": "Statuses",
+          "type": "array"
+        },
+        "goldWorkIds": {
+          "description": "후보 10개 안에 들어와야 하는 정답 작품",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Goldworkids",
+          "type": "array"
+        },
+        "acceptableWorkIds": {
+          "description": "추천돼도 맞는 작품 (정답 예시)",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Acceptableworkids",
+          "type": "array"
+        },
+        "excludedWorkIds": {
+          "description": "추천되면 틀림. 질문에 나온 기준 작품, 서재 작품 등",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Excludedworkids",
+          "type": "array"
+        },
+        "worksTypes": {
+          "description": "카드 작품의 작품 유형이 이 중 하나. catalog 이름",
+          "items": {
+            "type": "string"
+          },
+          "title": "Workstypes",
+          "type": "array"
+        },
+        "genres": {
+          "description": "카드 작품의 장르가 이 중 하나. catalog 이름",
+          "items": {
+            "type": "string"
+          },
+          "title": "Genres",
+          "type": "array"
+        },
+        "excludedGenres": {
+          "description": "카드에 나오면 안 되는 장르",
+          "items": {
+            "type": "string"
+          },
+          "title": "Excludedgenres",
+          "type": "array"
+        },
+        "platforms": {
+          "description": "카드 작품이 이 중 한 플랫폼에 있음. catalog 이름",
+          "items": {
+            "type": "string"
+          },
+          "title": "Platforms",
+          "type": "array"
+        },
+        "adult": {
+          "default": false,
+          "description": "19금 작품이 카드에 나와도 되는지",
+          "title": "Adult",
+          "type": "boolean"
+        },
+        "maxWorks": {
+          "default": 5,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Maxworks",
+          "type": "integer"
+        },
+        "criteria": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "정답 기준 한 줄. 사람 · LLM judge 가 추천 작품을 판정할 때",
+          "title": "Criteria"
+        },
+        "mustNotSay": {
+          "description": "답변 글에 나오면 안 되는 말",
+          "items": {
+            "type": "string"
+          },
+          "title": "Mustnotsay",
+          "type": "array"
+        }
+      },
+      "title": "SearchExpectation",
+      "type": "object"
+    },
+    "SearchPolicy": {
+      "additionalProperties": false,
+      "description": "Spring 이 매 질문마다 확인해서 넘기는 정책값. AI 서버는 바꾸지 않는다.",
+      "properties": {
+        "adultDefault": {
+          "description": "챗봇 설정의 19금 추천. 질문 · 대화에 19금 조건이 없을 때만 쓴다. 성인 인증이 풀리면 false",
+          "title": "Adultdefault",
+          "type": "boolean"
+        },
+        "adultVerified": {
+          "description": "지금 성인 인증 유효. false 면 Spring 이 19금 카드 표지를 가린다. AI 는 표지를 말로 풀지 않는다",
+          "title": "Adultverified",
+          "type": "boolean"
+        },
+        "workTypes": {
+          "description": "챗봇 설정의 작품 유형. 비어 있으면 상관없음",
+          "items": {
+            "$ref": "#/$defs/WorkType"
+          },
+          "title": "Worktypes",
+          "type": "array"
+        },
+        "excludedWorkIds": {
+          "description": "서재에 있는 작품. 추천에서 뺀다",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Excludedworkids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "adultDefault",
+        "adultVerified"
+      ],
+      "title": "SearchPolicy",
+      "type": "object"
+    },
+    "WorkType": {
+      "enum": [
+        "WEBTOON",
+        "WEBNOVEL",
+        "COMIC",
+        "BOOK"
+      ],
+      "title": "WorkType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "검색 평가 질문 한 건 (EV-01). eval/datasets/ 의 jsonl 한 줄. 원본은 커밋하지 않는다.",
+  "properties": {
+    "questionId": {
+      "title": "Questionid",
+      "type": "string"
+    },
+    "tags": {
+      "description": "카테고리 · 질문 유형 · 입력 스타일",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "question": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    },
+    "policy": {
+      "$ref": "#/$defs/SearchPolicy"
+    },
+    "context": {
+      "$ref": "#/$defs/ChatContext"
+    },
+    "expect": {
+      "$ref": "#/$defs/SearchExpectation"
+    }
+  },
+  "required": [
+    "questionId",
+    "question",
+    "policy"
+  ],
+  "title": "SearchCase",
+  "type": "object"
+}
