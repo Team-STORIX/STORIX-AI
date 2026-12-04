@@ -1,57 +1,11 @@
-"""① 조건 추출 결과. 질문 · 최근 대화를 Haiku 가 읽고 아래 칸을 채운다.
+"""① 조건 추출 출력 형식 · 검증. 질문 · 최근 대화를 Haiku 가 읽고 아래 칸을 채운다.
 
 표현("아까", "말고", "두 번째 거")을 코드로 찾지 않는다. 해석은 모델이 하고, 코드는 칸 모양과 값 검증만 한다.
 enum 칸(유형 · 장르 · 플랫폼)의 값 목록은 기동 때 받은 catalog 에서 만든다 (하드코딩 금지).
 """
 
-from dataclasses import dataclass, field
-from enum import StrEnum
-from typing import Protocol
-
-from schemas.events import Usage
-
-
-class Catalog(Protocol):
-    """serving.core.catalog.Catalog 중 파이프라인이 쓰는 부분. 파이프라인이 BE 클라이언트(httpx)를 import 하지 않게"""
-
-    def names(self, kind: str) -> list[str]: ...
-
-    def label(self, kind: str, name: str) -> str: ...
-
-
-class Adult(StrEnum):
-    INCLUDE = "INCLUDE"  # 19금도 보여 달라고 함
-    EXCLUDE = "EXCLUDE"  # 19금 빼 달라고 함
-    UNSPECIFIED = "UNSPECIFIED"  # 말 안 함 → Spring 이 넘긴 챗봇 설정
-
-
-@dataclass(frozen=True)
-class Conditions:
-    off_topic: bool = False
-    work_types: tuple[str, ...] = ()
-    genres: tuple[str, ...] = ()
-    platforms: tuple[str, ...] = ()
-    adult: Adult = Adult.UNSPECIFIED
-    # 소재 · 분위기. 거르지 않고 검색 점수만 올린다
-    keywords: tuple[str, ...] = ()
-    # 사용자가 빼 달라고 한 소재 · 분위기. 검색어에 넣지 않는다 (BM25 · 임베딩은 부정을 못 다룸)
-    exclude_keywords: tuple[str, ...] = ()
-    # 이전 대화에서 보여 준 작품 중 "이것과 비슷하게" · "이건 빼고"
-    reference_work_ids: tuple[int, ...] = ()
-    exclude_work_ids: tuple[int, ...] = ()
-    # 이전에 보여 준 작품을 가리키는데 어느 것인지 말로만 묘사함 ("그 육아물"). 검색이 보여 준 작품 안에서 keywords 로 먼저 찾는다
-    refers_to_shown: bool = False
-    # 질문에 직접 나온 제목. target = 그 작품 자체를 찾음, reference = "○○ 같은"
-    target_titles: tuple[str, ...] = ()
-    reference_titles: tuple[str, ...] = ()
-
-    @property
-    def stated_adult(self) -> bool | None:
-        if self.adult is Adult.INCLUDE:
-            return True
-        if self.adult is Adult.EXCLUDE:
-            return False
-        return None
+from serving.search.models import Adult, Conditions
+from serving.search.ports import Catalog
 
 
 def _enum_list(names: list[str], description: str) -> dict:
@@ -135,9 +89,3 @@ def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int]) -> 
         target_titles=_texts(data.get("target_titles")),
         reference_titles=_texts(data.get("reference_titles")),
     )
-
-
-@dataclass(frozen=True)
-class ExtractResult:
-    conditions: Conditions = field(default_factory=Conditions)
-    usage: tuple[Usage, ...] = ()

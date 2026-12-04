@@ -14,7 +14,7 @@
 import re
 
 from serving.search.filters import build_filters
-from serving.search.state import SearchState
+from serving.search.models import SearchState
 
 ALIAS = "works_ai"
 # indexing/es_index.py 의 TEXT_FIELDS 와 같다 (tests/search/test_es_client.py 가 확인)

@@ -1,36 +1,11 @@
-"""⑦ 답변 서비스. 답변기 인터페이스(Answerer) · 스트림 조각 타입 · 추천 결과 정리(to_recommended).
-
-Claude(Sonnet) 스트리밍 구현은 serving/answer/client/claude_answerer.py.
-"""
-
-from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
-from typing import Protocol
+"""⑦ 답변 결과 정리. 답변기가 고른 작품 중 후보 밖 · 중복을 거르고 순위를 다시 매긴다."""
 
 from schemas.common import ClueSource
-from schemas.events import MatchedClue, RecommendedWork, Usage
-from schemas.search import ChatContext, SearchPolicy
+from schemas.events import MatchedClue, RecommendedWork
 from schemas.tools import RecommendPick
-from serving.search.state import Candidate
+from serving.search.models import Candidate
 
 MAX_WORKS = 5
-
-
-@dataclass(frozen=True)
-class TextDelta:
-    text: str
-
-
-@dataclass(frozen=True)
-class AnswerDone:
-    picks: list[RecommendPick]
-    refused: bool
-    usage: list[Usage] = field(default_factory=list)
-
-
-class Answerer(Protocol):
-    def stream(self, question: str, candidates: list[Candidate], context: ChatContext,
-               policy: SearchPolicy, summary: str = "") -> AsyncIterator[TextDelta | AnswerDone]: ...
 
 
 def _same_title(title: str) -> str:

@@ -12,10 +12,34 @@ import anthropic
 from schemas.events import Usage
 from schemas.search import ChatContext
 from serving.core.config import Settings
-from serving.search.conditions import Catalog, Conditions, ExtractResult, output_schema, parse_conditions
-from serving.search.extract import shown_ids, system_prompt, user_message
+from serving.search.conditions import output_schema, parse_conditions
+from serving.search.models import Conditions, ExtractResult
+from serving.search.ports import Catalog
+from serving.search.prompt import shown_ids, system_prompt, user_message
 
 log = logging.getLogger(__name__)
+
+
+# 실패하면 어떤 경우든 빈 조건으로 진행한다 (질문을 막지 않음). 경우마다 다른 건 로그 수준 · 문구뿐. 위에서부터 맞는 첫 줄
+CALL_FAILURES: tuple[tuple[tuple[type[BaseException], ...], int, str], ...] = (
+    ((anthropic.AuthenticationError, anthropic.PermissionDeniedError), logging.ERROR,
+     "조건 추출 API 키 · 권한 오류 (ANTHROPIC_API_KEY 확인), 빈 조건으로 진행"),
+    # 모델 · effort · 스키마 같은 설정 문제라 계속 실패한다. 경고가 아니라 오류로 남긴다
+    ((anthropic.BadRequestError,), logging.ERROR, "조건 추출 요청 거절(400), 빈 조건으로 진행. 설정 확인 필요"),
+    ((TimeoutError, anthropic.APIError), logging.WARNING, "조건 추출 실패, 빈 조건으로 진행"),
+    # 인증 정보 없음 같은 SDK 오류도 질문을 막지 않는다
+    ((Exception,), logging.ERROR, "조건 추출 호출 오류, 빈 조건으로 진행"),
+)
+# 응답 모양이 예상과 달라도 SSE 를 끊지 않는다
+RESULT_FAILURE = (logging.ERROR, "조건 추출 결과 처리 실패, 빈 조건으로 진행")
+
+
+def _log_failure(exc: Exception, stage: str) -> None:
+    if stage == "result":
+        level, message = RESULT_FAILURE
+    else:
+        level, message = next((lv, msg) for types, lv, msg in CALL_FAILURES if isinstance(exc, types))
+    log.log(level, message, exc_info=exc)
 
 
 class ClaudeConditionExtractor:
@@ -39,25 +63,13 @@ class ClaudeConditionExtractor:
                                    "format": {"type": "json_schema", "schema": self._schema}},
                     messages=[{"role": "user", "content": user_message(question, context, limit)}],
                 )
-        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
-            log.exception("조건 추출 API 키 · 권한 오류 (ANTHROPIC_API_KEY 확인), 빈 조건으로 진행")
-            return ExtractResult()
-        except anthropic.BadRequestError:
-            # 모델 · effort · 스키마 같은 설정 문제라 계속 실패한다. 경고가 아니라 오류로 남긴다
-            log.exception("조건 추출 요청 거절(400), 빈 조건으로 진행. 설정 확인 필요")
-            return ExtractResult()
-        except (TimeoutError, anthropic.APIError):
-            log.warning("조건 추출 실패, 빈 조건으로 진행", exc_info=True)
-            return ExtractResult()
-        except Exception:
-            # 인증 정보 없음 같은 SDK 오류도 질문을 막지 않는다
-            log.exception("조건 추출 호출 오류, 빈 조건으로 진행")
+        except Exception as exc:
+            _log_failure(exc, stage="call")
             return ExtractResult()
         try:
             return self._result(message, context, limit)
-        except Exception:
-            # 응답 모양이 예상과 달라도 SSE 를 끊지 않는다
-            log.exception("조건 추출 결과 처리 실패, 빈 조건으로 진행")
+        except Exception as exc:
+            _log_failure(exc, stage="result")
             return ExtractResult()
 
     def _result(self, message, context: ChatContext, limit: int) -> ExtractResult:

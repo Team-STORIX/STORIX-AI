@@ -4,15 +4,15 @@ from fastapi import APIRouter, Depends, Header
 from fastapi.responses import StreamingResponse
 
 from schemas.search import SearchStreamRequest
-from serving.answer.service import Answerer
+from serving.answer.ports import Answerer
 from serving.chat.dependencies import get_answerer, get_candidate_finder, get_extractor
 from serving.chat.service import handle_question
 from serving.chat.sse import sse_stream
 from serving.core.config import Settings, get_settings
 from serving.core.logs import bind
 from serving.core.security import require_internal_token
-from serving.search.candidates import CandidateFinder
-from serving.search.extract import ConditionExtractor
+from serving.search.ports import CandidateFinder
+from serving.search.ports import ConditionExtractor
 
 router = APIRouter(prefix="/internal/search", dependencies=[Depends(require_internal_token)])
 

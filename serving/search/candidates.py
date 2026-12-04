@@ -1,35 +1,10 @@
-"""②③ 필터 · 검색. AI-07 에서 ES 하이브리드 검색으로 state.candidates 를 채운다."""
+"""②③ 후보 찾기 단계. 질문에 나온 제목 → 작품 ID, 조건으로 후보 찾기, 19금 포함 여부."""
 
 import re
 from dataclasses import replace
-from typing import Protocol
 
-from serving.search.state import Candidate, SearchState
-
-
-class SearchUnavailable(Exception):
-    """검색을 할 수 없을 때. SSE error(SEARCH_UNAVAILABLE) 로 끝난다."""
-
-
-class CandidateFinder(Protocol):
-    async def find(self, state: SearchState) -> list[Candidate]:
-        """조건(state.conditions) · 제목 찾기 결과 · 정책(state.request.policy)으로 후보를 찾는다."""
-        ...
-
-    async def resolve_titles(self, titles: tuple[str, ...], strict: bool = False) -> dict[str, list[int]]:
-        """질문에 나온 제목 → 작품 ID. strict 면 정확히 · 구절만 (조각 비슷함은 안 봄). 제목 · 별칭에 띄어쓰기 · 일부 차이까지 맞춘다 (오타로 WORK_NOT_FOUND 가 나지 않게).
-        못 찾은 제목은 빠진다."""
-        ...
-
-
-class NotReadyCandidateFinder:
-    """검색(AI-07)이 붙기 전 자리. 항상 SearchUnavailable."""
-
-    async def find(self, state: SearchState) -> list[Candidate]:
-        raise SearchUnavailable("검색이 아직 연결되지 않았다")
-
-    async def resolve_titles(self, titles: tuple[str, ...], strict: bool = False) -> dict[str, list[int]]:
-        raise SearchUnavailable("검색이 아직 연결되지 않았다")
+from serving.search.models import SearchState
+from serving.search.ports import CandidateFinder
 
 
 def include_adult(state: SearchState) -> bool:

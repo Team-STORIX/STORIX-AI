@@ -8,10 +8,10 @@ import logging
 from schemas.search import SearchPolicy, SearchStreamRequest
 from serving.core.config import Settings
 from serving.core.logs import JsonFormatter, bind, bound, setup_logging
-from serving.answer.service import AnswerDone, TextDelta
-from serving.search.extract import NoConditionExtractor
+from serving.answer.models import AnswerDone, TextDelta
+from serving.search.client.fallback import NoConditionExtractor
 from serving.chat.service import handle_question
-from serving.search.state import Candidate
+from serving.search.models import Candidate
 
 QUESTION = "비밀스러운 은발 꼬마 육아물"
 

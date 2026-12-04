@@ -11,7 +11,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from schemas.search import ChatContext, SearchPolicy
 from schemas.tools import RecommendWorksInput
-from serving.search.state import Candidate
+from serving.search.models import Candidate
 
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
 RECOMMEND_TOOL_NAME = "recommend_works"

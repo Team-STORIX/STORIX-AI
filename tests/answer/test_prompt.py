@@ -3,7 +3,7 @@
 from schemas.search import ChatContext, SearchPolicy
 from serving.chat.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
 from serving.answer.prompt import PROMPTS_DIR, SYSTEM_PROMPT, user_turn
-from serving.search.state import Candidate
+from serving.search.models import Candidate
 
 
 def policy(verified: bool) -> SearchPolicy:

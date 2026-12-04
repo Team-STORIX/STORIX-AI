@@ -12,7 +12,7 @@ from serving.core.config import get_settings
 from serving.core.errors import install as install_error_handlers
 from serving.core.logs import setup_logging
 from serving.core.security import require_internal_token
-from serving.search.candidates import NotReadyCandidateFinder
+from serving.search.client.fallback import NotReadyCandidateFinder
 from serving.search.client.claude_extractor import ClaudeConditionExtractor
 from serving.search.client.es_client import EsCandidateFinder, es_client
 

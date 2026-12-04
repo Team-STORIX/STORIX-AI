@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from types import SimpleNamespace
 
 import anthropic
@@ -12,23 +13,13 @@ from schemas.events import ResultStatus
 from schemas.search import ChatContext, ChatTurn, SearchPolicy, SearchStreamRequest
 from serving.core.catalog import load_catalog_file
 from serving.core.config import Settings
-from serving.answer.service import AnswerDone, TextDelta
-from serving.search.conditions import (
-    Adult,
-    Conditions,
-    ExtractResult,
-    output_schema,
-    parse_conditions,
-)
+from serving.answer.models import AnswerDone, TextDelta
+from serving.search.conditions import output_schema, parse_conditions
+from serving.search.models import Adult, Conditions, ExtractResult
 from serving.search.client.claude_extractor import ClaudeConditionExtractor
-from serving.search.extract import (
-    recent_turns,
-    shown_ids,
-    system_prompt,
-    user_message,
-)
+from serving.search.prompt import recent_turns, shown_ids, system_prompt, user_message
 from serving.chat.service import OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT, handle_question
-from serving.search.state import Candidate
+from serving.search.models import Candidate
 from tests.conftest import CATALOG_FILE
 
 CATALOG = load_catalog_file(CATALOG_FILE)
@@ -305,7 +296,7 @@ def test_off_topic_ends_with_fixed_text_without_search():
 def test_error_event_carries_usage_so_far():
     class DownFinder(Finder):
         async def resolve_titles(self, titles, strict=False):
-            from serving.search.candidates import SearchUnavailable
+            from serving.search.exceptions import SearchUnavailable
             raise SearchUnavailable("down")
 
     events = run(FixedExtractor(Conditions(target_titles=("제목",))), DownFinder(), MustNotAnswer())
@@ -335,10 +326,24 @@ def test_found_titles_continue_and_usage_is_merged():
 
 def test_reference_titles_merge_with_shown_reference():
     from serving.search.candidates import resolve_titles
-    from serving.search.state import SearchState
+    from serving.search.models import SearchState
 
     state = SearchState(request=REQUEST, conditions=Conditions(reference_titles=("기준 작품",),
                                                                reference_work_ids=(102,), adult=Adult.EXCLUDE))
     state = asyncio.run(resolve_titles(state, Finder(titles={"기준 작품": [8, 102]})))
     assert state.reference_work_ids == (102, 8)
     assert state.target_work_ids == ()
+
+
+@pytest.mark.parametrize(("error", "stage", "level", "text"), [
+    (TimeoutError(), "call", logging.WARNING, "조건 추출 실패"),
+    (RuntimeError("sdk"), "call", logging.ERROR, "조건 추출 호출 오류"),
+    (KeyError("content"), "result", logging.ERROR, "조건 추출 결과 처리 실패"),
+])
+def test_failure_log_level_by_error(error, stage, level, text, caplog):
+    from serving.search.client.claude_extractor import _log_failure
+
+    with caplog.at_level(logging.DEBUG, logger="serving.search.client.claude_extractor"):
+        _log_failure(error, stage=stage)
+    record = caplog.records[-1]
+    assert record.levelno == level and record.getMessage().startswith(text) and record.exc_info
