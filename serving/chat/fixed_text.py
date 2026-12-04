@@ -11,5 +11,12 @@ NO_CANDIDATE_TEXT = "딱 맞는 작품을 못 찾았어요. 장르나 분위기,
 # 작품 찾기와 상관없는 질문 · 프롬프트 조작 (OFF_TOPIC). ① 조건 추출이 판단하면 답변 모델을 부르지 않는다
 OFF_TOPIC_TEXT = "저는 웹툰 · 웹소설 작품 찾기를 도와드려요. 찾고 싶은 작품의 장르나 줄거리, 기억나는 장면을 알려 주세요."
 
+# 19금 요청이 막혔을 때 답변 · 고정 문구 앞에 붙인다 (언제 막히는지는 search/policy.py).
+# 인증 전인 이유(미성년 · 아직 인증 안 함)는 서버가 모르므로 단정하지 않는 말로
+ADULT_NOTICE_TEXT = "19금 작품은 성인 인증 후에 추천받을 수 있어요."
+
+# 19금만 요청해서 막혔을 때 (NO_RESULT, search/policy.py 의 only_adult_asked). 안내 뒤에 다른 단서를 묻는다
+ADULT_ONLY_TEXT = f"{ADULT_NOTICE_TEXT} 찾고 싶은 장르나 분위기를 알려 주시면 그 안에서 골라 드릴게요."
+
 # 제목으로 찾는 작품이 작품 DB 에 없음 (WORK_NOT_FOUND). 앱의 작품 추가 요청으로 이어진다
 WORK_NOT_FOUND_TEXT = "말씀하신 작품을 STORIX 에서 찾지 못했어요. 작품 추가를 요청해 주시면 확인해 볼게요."

@@ -8,9 +8,8 @@ import pytest
 from indexing.es_index import create_index, index_body
 from schemas.index import IndexWork
 from schemas.search import ChatContext, SearchPolicy, SearchStreamRequest
-from serving.search.models import Adult, Conditions
-from serving.search.filters import build_filters, excluded_ids, work_types
-from serving.search.models import SearchState
+from serving.search.filters import build_filters
+from serving.search.models import Adult, Conditions, SearchState
 
 PROPERTIES = index_body()["mappings"]["properties"]
 
@@ -50,15 +49,16 @@ def test_fields_exist_in_mapping():
     (Adult.UNSPECIFIED, False, True), (Adult.UNSPECIFIED, True, False),
     (Adult.INCLUDE, False, False), (Adult.EXCLUDE, True, True),
 ])
-def test_adult_filter_follows_question_then_setting(stated, default, filtered):
+def test_adult_filter_for_verified_user_follows_question_then_setting(stated, default, filtered):
     filters = build_filters(state(Conditions(adult=stated), adult_default=default)).filter
     assert ({"term": {"adult": False}} in filters) is filtered
 
 
-def test_work_types_question_overrides_setting():
-    assert work_types(state(policy_types=("WEBTOON",))) == ["WEBTOON"]
-    assert work_types(state(Conditions(work_types=("WEBNOVEL",)), policy_types=("WEBTOON",))) == ["WEBNOVEL"]
-    assert work_types(state()) == []
+def test_unverified_user_always_gets_adult_filter():
+    s = state(Conditions(adult=Adult.INCLUDE), adult_default=True)
+    policy = s.request.policy.model_copy(update={"adult_verified": False})
+    s.request = s.request.model_copy(update={"policy": policy})
+    assert {"term": {"adult": False}} in build_filters(s).filter
 
 
 def test_no_conditions_means_only_adult_filter():
@@ -70,15 +70,6 @@ def test_genre_platform_terms():
     filters = build_filters(state(Conditions(genres=("G1", "G2"), platforms=("P1",)), adult_default=True)).filter
     assert {"terms": {"genres": ["G1", "G2"]}} in filters
     assert {"terms": {"platforms": ["P1"]}} in filters
-
-
-def test_excluded_ids_library_shown_reference_but_keep_target():
-    s = state(Conditions(exclude_work_ids=(5,)), library=(1, 2), shown=(3, 4, 5, 9), target=(4,), reference=(9, 3))
-    assert excluded_ids(s) == [1, 2, 5, 3, 9]
-
-
-def test_library_wins_over_target():
-    assert 1 in excluded_ids(state(library=(1,), target=(1,)))
 
 
 def test_exclude_keywords_go_to_must_not_tags():

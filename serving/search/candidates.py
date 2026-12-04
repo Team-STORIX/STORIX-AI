@@ -1,19 +1,10 @@
-"""②③ 후보 찾기 단계. 질문에 나온 제목 → 작품 ID, 조건으로 후보 찾기, 19금 포함 여부."""
+"""②③ 후보 찾기 단계. 질문에 나온 제목 → 작품 ID, 조건으로 후보 찾기."""
 
 import re
 from dataclasses import replace
 
 from serving.search.models import SearchState
 from serving.search.ports import CandidateFinder
-
-
-def include_adult(state: SearchState) -> bool:
-    """19금 작품을 후보에 넣을지. 질문 · 대화에서 말한 조건이 먼저고, 없으면 챗봇 설정."""
-    stated = state.conditions.stated_adult
-    if stated is not None:
-        return stated
-    return state.request.policy.adult_default
-
 
 # "○○ 같은 작품", "○○ 처럼", "○○ 랑 비슷한" 의 ○○. 문장처럼 생긴 제목은 조건 추출이 제목인 줄 모를 수 있다
 _EXAMPLE = re.compile(r"^[\"'「『]?(.{4,60}?)[\"'」』]?\s*(?:이랑|랑|과|와)?\s*(?:같은|처럼|비슷한)")

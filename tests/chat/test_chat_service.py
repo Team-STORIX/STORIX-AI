@@ -8,10 +8,10 @@ from schemas.events import ErrorCode, ResultStatus
 from schemas.search import SearchPolicy, SearchStreamRequest
 from schemas.tools import RecommendClue, RecommendPick
 from serving.answer.models import AnswerDone, TextDelta
-from serving.core.config import Settings
-from serving.search.client.fallback import NoConditionExtractor
+from serving.chat.fixed_text import ADULT_NOTICE_TEXT, ADULT_ONLY_TEXT
 from serving.chat.service import handle_question
-from serving.search.client.fallback import NotReadyCandidateFinder
+from serving.core.config import Settings
+from serving.search.client.fallback import NoConditionExtractor, NotReadyCandidateFinder
 from serving.search.models import Candidate
 
 SETTINGS = Settings(internal_token="t", pipeline_version="v-test", answer_timeout_seconds=0.5)
@@ -142,9 +142,8 @@ def test_example_title_pattern():
 
 
 def test_code_found_example_title_becomes_reference_and_drops_title_words():
-    from serving.search.models import Conditions
     from serving.search.candidates import resolve_titles
-    from serving.search.models import SearchState
+    from serving.search.models import Conditions, SearchState
 
     class TitleFinder:
         def __init__(self):
@@ -162,3 +161,41 @@ def test_code_found_example_title_becomes_reference_and_drops_title_words():
     assert state.reference_work_ids == (16014, 16015)
     assert state.conditions.reference_titles == ("헤테로 연프에서 전애인과 만날 확률",)
     assert state.conditions.keywords == ("초딩공",) and state.conditions.genres == ("BL",)
+
+
+class AdultExtractor:
+    def __init__(self, **conditions):
+        self.conditions = conditions
+
+    async def extract(self, question, context):
+        from serving.search.models import Adult, Conditions, ExtractResult
+        return ExtractResult(conditions=Conditions(adult=Adult.INCLUDE, **self.conditions))
+
+
+def text_of(events):
+    return "".join(e.text for e in events if e.event == "token")
+
+
+def test_unverified_adult_request_adds_notice_and_recommends_without_adult():
+    answerer = FakeAnswerer(items=[TextDelta("피폐한 분위기의 작품을 골랐어요"), AnswerDone(picks=[pick(1)], refused=False)])
+    events = run(FixedFinder(CANDIDATES), answerer, AdultExtractor(keywords=("피폐",)))
+    assert text_of(events).startswith(ADULT_NOTICE_TEXT + " 피폐한 분위기")
+    assert [w.work_id for w in events[-2].recommended_works] == [1]
+    assert events[-1].status is ResultStatus.OK
+
+
+def test_unverified_only_adult_request_asks_other_clues_without_search():
+    class NoSearch(FixedFinder):
+        async def find(self, state):
+            raise AssertionError("검색하면 안 됨")
+
+    events = run(NoSearch([]), FakeAnswerer(), AdultExtractor(work_types=("WEBTOON",)))
+    assert text_of(events) == ADULT_ONLY_TEXT
+    assert events[-1].status is ResultStatus.NO_RESULT and events[-2].recommended_works == []
+
+
+def test_verified_adult_request_has_no_notice():
+    request = REQUEST.model_copy(update={"policy": SearchPolicy(adult_default=False, adult_verified=True)})
+    answerer = FakeAnswerer(items=[TextDelta("골랐어요"), AnswerDone(picks=[pick(1)], refused=False)])
+    events = run(FixedFinder(CANDIDATES), answerer, AdultExtractor(), request)
+    assert ADULT_NOTICE_TEXT not in text_of(events)

@@ -92,7 +92,7 @@
         },
         "adult": {
           "default": false,
-          "description": "19금 작품이 카드에 나와도 되는지. 질문 조건 → 없으면 설정으로 정한 기대값",
+          "description": "19금 작품이 카드에 나와도 되는지. 성인 인증 전이면 항상 false, 인증됐으면 질문 조건 → 없으면 설정",
           "title": "Adult",
           "type": "boolean"
         },

@@ -31,6 +31,7 @@ v2 에서 요약 · 증분 색인 API 가 생기면 `serving/summary/` · `servi
 | `dependencies.py` | FastAPI 의존성 함수. 구현체를 꺼내 넘긴다 |
 | `service.py` | 도메인의 입구 로직 |
 | `models.py` | 내부 데이터 타입 (dataclass · enum). 로직 없음 |
+| `policy.py` | 정책 판단 (무엇을 넣고 빼는지). 정책 설명은 이 파일에만 두고 다른 파일은 가리키기만 |
 | `ports.py` | 인터페이스(Protocol). 구현은 `client/` |
 | `exceptions.py` | 도메인 예외 |
 | `prompt.py` | 모델에 보내는 글 만들기 |
@@ -59,8 +60,9 @@ v2 에서 요약 · 증분 색인 API 가 생기면 `serving/summary/` · `servi
 | `search/prompt.py` | ① 조건 추출 시스템 프롬프트(규칙 + catalog 이름 목록) · user 메시지(최근 대화 + 질문) |
 | `search/conditions.py` | ① 출력 JSON Schema (catalog 로 만듦), 모델 출력 검증(`parse_conditions`) |
 | `search/extract.py` | ① `extract` 단계 |
-| `search/candidates.py` | 제목 → 작품 ID(`resolve_titles`), ②③ 후보 찾기(`find_candidates`), 19금 포함 여부 |
-| `search/filters.py` | ② 필터: 19금 · 유형 · 장르 · 플랫폼 · 서재 · 보여 준 작품 · 빼는 소재 → ES filter · must_not |
+| `search/policy.py` | **추천 정책 원본**: 19금(인증 전이면 항상 제외 · 요청이 막혔는지 · 19금만 요청했는지) · 작품 유형 우선순위 · 빼는 작품(서재 · 보여 준 · 기준). 정책 표는 이 파일 docstring |
+| `search/candidates.py` | 제목 → 작품 ID(`resolve_titles`), ②③ 후보 찾기(`find_candidates`) |
+| `search/filters.py` | ② policy.py 결과 · 조건을 ES filter · must_not 으로 |
 | `search/query.py` | ③ ES 쿼리 본문: 키워드 BM25 · 필터만 · 기준 작품(more_like_this) · 찾는 작품 맨 위 · 제목 찾기(정확히 → 구절 → 2글자 조각) |
 | `search/client/es_client.py` | `CandidateFinder` 의 ES 구현 (별칭 `works_ai`). 연결 안 되면 `SEARCH_UNAVAILABLE` |
 | `search/client/claude_extractor.py` | `ConditionExtractor` 의 Claude(Haiku) 구현. structured outputs. 실패는 표(`CALL_FAILURES`)대로 로그만 남기고 빈 조건 |

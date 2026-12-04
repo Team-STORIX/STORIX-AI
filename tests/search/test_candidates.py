@@ -3,13 +3,11 @@ import asyncio
 import pytest
 
 from schemas.search import SearchPolicy, SearchStreamRequest
-from serving.search.models import Adult, Conditions
-from serving.search.client.fallback import NoConditionExtractor
-from serving.search.extract import extract
-from serving.search.candidates import find_candidates, include_adult
-from serving.search.client.fallback import NotReadyCandidateFinder
+from serving.search.candidates import find_candidates
+from serving.search.client.fallback import NoConditionExtractor, NotReadyCandidateFinder
 from serving.search.exceptions import SearchUnavailable
-from serving.search.models import Candidate, SearchState
+from serving.search.extract import extract
+from serving.search.models import Candidate, Conditions, SearchState
 
 
 def make_state() -> SearchState:
@@ -37,15 +35,3 @@ def test_search_fills_candidates():
 def test_search_not_ready_raises():
     with pytest.raises(SearchUnavailable):
         asyncio.run(find_candidates(make_state(), NotReadyCandidateFinder()))
-
-
-@pytest.mark.parametrize(
-    ("setting", "stated", "expected"),
-    [(False, None, False), (True, None, True), (False, True, True), (True, False, False)],
-)
-def test_include_adult_prefers_stated_condition_over_setting(setting, stated, expected):
-    request = SearchStreamRequest(chat_id=1, message_id=2, user_id=3, question="로판",
-                                  policy=SearchPolicy(adult_default=setting, adult_verified=False))
-    adult = {None: Adult.UNSPECIFIED, True: Adult.INCLUDE, False: Adult.EXCLUDE}[stated]
-    state = SearchState(request=request, conditions=Conditions(adult=adult))
-    assert include_adult(state) is expected
