@@ -6,7 +6,7 @@
 | --- | --- |
 | `test_app.py` | 앱 조립: `/health`, 토큰, API 문서 닫힘, 검색 API 연결 |
 | `test_no_hardcoded_enums.py` | 레포 전체에서 enum 값 하드코딩 막기 |
-| `core/` | 카탈로그 · 로그 |
+| `core/` | 카탈로그 · 로그 · 전역 예외 처리 |
 | `chat/` | 질문 한 턴 흐름(`handle_question`) · SSE |
 | `search/` | 조건 추출 · 후보 찾기 · 필터 · ES 쿼리와 ES 구현 |
 | `answer/` | 답변 프롬프트 · Claude 답변 구현 |

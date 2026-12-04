@@ -9,7 +9,7 @@
 ```
 serving/
 ├── main.py              앱 조립: 기동 때 구현체(ES · Claude)를 만들어 app.state 에 두고 라우터를 붙인다
-├── core/                도메인과 상관없는 공통: config · logs · security · catalog(BE enum)
+├── core/                도메인과 상관없는 공통: config · logs · security · errors · catalog(BE enum)
 ├── chat/                대화 한 턴: 질문 받기 → search → answer → SSE
 ├── search/              검색 조건 만들기 · 후보 찾기 (①②③)
 │   └── client/          ES · Claude(Haiku) 구현
@@ -41,6 +41,7 @@ v2 에서 요약 · 증분 색인 API 가 생기면 `serving/summary/` · `servi
 | `main.py` | 앱 생성, `/health` · `/internal/ping`, 구현체 만들기(lifespan), 라우터 등록 |
 | `core/config.py` | 환경변수 `STORIX_AI_*` 를 설정 클래스로 |
 | `core/security.py` | `/internal/**` 서비스 토큰 확인 |
+| `core/errors.py` | 스트림 시작 전 오류(401 · 404 · 422 · 500)를 `{code, message}` 한 모양으로. 422 는 틀린 칸 이름만(입력 값 안 돌려줌). 요청 들어오자마자 `X-Trace-Id` 를 로그 문맥에 붙임 |
 | `core/catalog.py` | 작품 enum 카탈로그. 기동 때 BE 에서 받아 `app.state.catalog` 에 둔다. enum 값은 여기서만 가져온다 |
 | `core/logs.py` | JSON 한 줄 로그. 필드 이름 · level 값은 BE logback 과 같음(`@timestamp` · `message` · `logger_name` · `level` · `stack_trace` · `app=storix-ai`). 요청마다 `traceId`(`X-Trace-Id` 헤더) · `messageId` · `chatId` 붙이기 |
 | `chat/api.py` | `POST /internal/search/stream` |
