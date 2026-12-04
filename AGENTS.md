@@ -10,7 +10,7 @@ Claude Code · Codex 같은 AI 도구가 같이 읽는 규칙 원본이다. `CLA
 - 19금 · 미성년자 · 서재 제외 값은 Spring 이 넘긴 값만 쓴다. 프롬프트나 모델 출력으로 정책을 바꾸지 않는다
 - 추천 작품은 `recommend_works` 도구로 작품 ID 만 받는다. 제목 · 표지 · 플랫폼은 Spring 이 DB 값으로 채운다
 - 요청 · 응답 · SSE 이벤트 형식은 `schemas/` 가 원본이다. 바꾸면 STORIX-BE 와 같이 바꾼다
-- 장르 · 작품 유형 · 연령가 · 플랫폼 값은 하드코딩하지 않는다. 기동 때 BE 에서 받은 `catalog`(`serving/catalog.py`)에서 가져온다. 도구 · 필터 enum 은 `catalog.names("genre")`, DB 에서 읽은 한글 값(`로판`)은 `catalog.resolve("genre", "로판")` → `ROFAN`. ES · 계약에는 이름만 넣는다. `tests/test_no_hardcoded_enums.py` 가 막는다
+- 장르 · 작품 유형 · 연령가 · 플랫폼 값은 하드코딩하지 않는다. 기동 때 BE 에서 받은 `catalog`(`serving/core/catalog.py`)에서 가져온다. 도구 · 필터 enum 은 `catalog.names("genre")`, DB 에서 읽은 한글 값(`로판`)은 `catalog.resolve("genre", "로판")` → `ROFAN`. ES · 계약에는 이름만 넣는다. `tests/test_no_hardcoded_enums.py` 가 막는다
 - 프롬프트 · 검색 로직을 바꾸면 평가 세트로 숫자를 비교하고 나아졌을 때만 배포한다
 - 답변 · 주석 · 커밋 · PR 은 한국어로 쓴다. `develop` · `main` 에 직접 push 하지 않는다
 
@@ -31,14 +31,14 @@ Claude Code · Codex 같은 AI 도구가 같이 읽는 규칙 원본이다. `CLA
 - 검색은 `STORIX_AI_ES_URL` 의 ES 별칭 `works_ai` 를 본다. 없으면 질문이 `SEARCH_UNAVAILABLE`. 로컬은 전체 색인으로 채운다. ES 테스트는 `STORIX_AI_TEST_ES_URL=http://localhost:9200 uv run pytest` (테스트가 `works_ai` 별칭이 있는 ES 는 건드리지 않고 건너뛴다)
 - 기동 때 작품 enum 카탈로그를 `STORIX_AI_SPRING_BASE_URL` 의 BE 에서 받고, 못 받으면 뜨지 않는다. BE 없이 띄울 때는 `STORIX_AI_CATALOG_FILE=tests/fixtures/works_catalog.json`
 - CI(`.github/workflows/ci.yml`)는 PR · push 마다 pytest · `lint-imports` 와 이미지 빌드 · `/health` 기동 확인을 한다. ECR push · 배포는 배포 위치가 정해지면 붙인다
-- 로그는 JSON 한 줄씩 stdout (`serving/logs.py`). 로컬에서 읽기 편하게 하려면 `STORIX_AI_LOG_JSON=false`. 질문 원문 · 대화 글은 로그에 남기지 않는다
+- 로그는 JSON 한 줄씩 stdout (`serving/core/logs.py`). 로컬에서 읽기 편하게 하려면 `STORIX_AI_LOG_JSON=false`. 질문 원문 · 대화 글은 로그에 남기지 않는다
 - 평가 명령은 EV-03 때 추가한다
 
 ## 폴더
 
 | 폴더 | 내용 |
 | --- | --- |
-| `serving/` | 검색 API, 파이프라인 단계 ①~⑦, 답변 레이어, SSE 변환 |
+| `serving/` | 검색 API. `core/`(공통) + 도메인 `chat/`(대화 한 턴) · `search/`(조건 · 후보) · `answer/`(답변 생성). 구조 · 파일 이름 규칙은 [serving/README.md](serving/README.md) |
 | `indexing/` | 작품 색인 스크립트, 증분 색인 로직 |
 | `prompts/` | 답변 프롬프트 `system.md` · `user_turn.jinja` |
 | `eval/` | 채점 스크립트. 평가 세트 원본은 커밋하지 않음 |
