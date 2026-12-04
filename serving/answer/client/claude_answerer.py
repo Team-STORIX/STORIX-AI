@@ -10,9 +10,9 @@ from schemas.events import Usage
 from schemas.search import ChatContext, SearchPolicy
 from schemas.tools import RecommendPick, RecommendWorksInput
 from serving.core.config import Settings
-from serving.answer.service import AnswerDone, TextDelta
+from serving.answer.models import AnswerDone, TextDelta
 from serving.answer.prompt import RECOMMEND_TOOL_NAME, SYSTEM_PROMPT, recommend_tool, user_turn
-from serving.search.state import Candidate
+from serving.search.models import Candidate
 
 log = logging.getLogger(__name__)
 

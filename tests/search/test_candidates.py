@@ -3,10 +3,13 @@ import asyncio
 import pytest
 
 from schemas.search import SearchPolicy, SearchStreamRequest
-from serving.search.conditions import Adult, Conditions
-from serving.search.extract import NoConditionExtractor, extract
-from serving.search.candidates import NotReadyCandidateFinder, SearchUnavailable, find_candidates, include_adult
-from serving.search.state import Candidate, SearchState
+from serving.search.models import Adult, Conditions
+from serving.search.client.fallback import NoConditionExtractor
+from serving.search.extract import extract
+from serving.search.candidates import find_candidates, include_adult
+from serving.search.client.fallback import NotReadyCandidateFinder
+from serving.search.exceptions import SearchUnavailable
+from serving.search.models import Candidate, SearchState
 
 
 def make_state() -> SearchState:

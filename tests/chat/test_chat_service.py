@@ -7,12 +7,12 @@ import pytest
 from schemas.events import ErrorCode, ResultStatus
 from schemas.search import SearchPolicy, SearchStreamRequest
 from schemas.tools import RecommendClue, RecommendPick
-from serving.answer.service import AnswerDone, TextDelta
+from serving.answer.models import AnswerDone, TextDelta
 from serving.core.config import Settings
-from serving.search.extract import NoConditionExtractor
+from serving.search.client.fallback import NoConditionExtractor
 from serving.chat.service import handle_question
-from serving.search.candidates import NotReadyCandidateFinder
-from serving.search.state import Candidate
+from serving.search.client.fallback import NotReadyCandidateFinder
+from serving.search.models import Candidate
 
 SETTINGS = Settings(internal_token="t", pipeline_version="v-test", answer_timeout_seconds=0.5)
 REQUEST = SearchStreamRequest(chat_id=1, message_id=2, user_id=3, question="계약결혼 로판",
@@ -142,9 +142,9 @@ def test_example_title_pattern():
 
 
 def test_code_found_example_title_becomes_reference_and_drops_title_words():
-    from serving.search.conditions import Conditions
+    from serving.search.models import Conditions
     from serving.search.candidates import resolve_titles
-    from serving.search.state import SearchState
+    from serving.search.models import SearchState
 
     class TitleFinder:
         def __init__(self):

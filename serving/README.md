@@ -30,8 +30,11 @@ v2 에서 요약 · 증분 색인 API 가 생기면 `serving/summary/` · `servi
 | `api.py` | 라우트 (HTTP 입구) |
 | `dependencies.py` | FastAPI 의존성 함수. 구현체를 꺼내 넘긴다 |
 | `service.py` | 도메인의 입구 로직 |
-| `client/<대상>_client.py` · `client/claude_<역할>.py` | 바깥 연결 구현 (ES · Claude) |
-| `state.py` | 단계 사이에 넘기는 상태 |
+| `models.py` | 내부 데이터 타입 (dataclass · enum). 로직 없음 |
+| `ports.py` | 인터페이스(Protocol). 구현은 `client/` |
+| `exceptions.py` | 도메인 예외 |
+| `prompt.py` | 모델에 보내는 글 만들기 |
+| `client/<대상>_client.py` · `client/claude_<역할>.py` · `client/fallback.py` | 바깥 연결 구현 (ES · Claude), 연결이 없을 때 빈 구현 |
 | 단계 이름 (`extract.py` · `filters.py` · `query.py` …) | 파이프라인 단계 하나 |
 
 ## 파일
@@ -49,15 +52,22 @@ v2 에서 요약 · 증분 색인 API 가 생기면 `serving/summary/` · `servi
 | `chat/service.py` | `handle_question`: 질문 하나의 순서. 조건 추출 → 제목 찾기 → 후보 찾기 → 답변. 범위 밖 · 작품 없음 · 결과 없음은 고정 문구로 끝냄. 끝나면 요약 로그 |
 | `chat/sse.py` | SearchEvent → SSE 프레임, heartbeat |
 | `chat/fixed_text.py` | 서버 고정 문구: 결과 없음 · 범위 밖 · 작품 없음 |
-| `search/state.py` | 단계 사이에 넘기는 `SearchState` (요청 · 조건 · 후보 · 모델 사용량), `Candidate` |
-| `search/conditions.py` | ① 조건 칸(`Conditions`), 출력 JSON Schema (catalog 로 만듦), 모델 출력 검증 |
-| `search/extract.py` | ① 조건 추출: 프롬프트 만들기, `extract` 단계, 인터페이스 `ConditionExtractor` |
-| `search/candidates.py` | 제목 → 작품 ID(`resolve_titles`), ②③ 후보 찾기(`find_candidates`), 19금 포함 여부, 인터페이스 `CandidateFinder` |
+| `chat/summary_log.py` | 질문 하나가 끝날 때 요약 로그 필드(`summary_fields`), 단계 시간 재기(`timed`) |
+| `search/models.py` | `SearchState` (요청 · 조건 · 후보 · 모델 사용량), `Candidate`, `Conditions`, `Adult`, `ExtractResult` |
+| `search/ports.py` | 인터페이스 `ConditionExtractor` · `CandidateFinder` · `Catalog` |
+| `search/exceptions.py` | `SearchUnavailable` |
+| `search/prompt.py` | ① 조건 추출 시스템 프롬프트(규칙 + catalog 이름 목록) · user 메시지(최근 대화 + 질문) |
+| `search/conditions.py` | ① 출력 JSON Schema (catalog 로 만듦), 모델 출력 검증(`parse_conditions`) |
+| `search/extract.py` | ① `extract` 단계 |
+| `search/candidates.py` | 제목 → 작품 ID(`resolve_titles`), ②③ 후보 찾기(`find_candidates`), 19금 포함 여부 |
 | `search/filters.py` | ② 필터: 19금 · 유형 · 장르 · 플랫폼 · 서재 · 보여 준 작품 · 빼는 소재 → ES filter · must_not |
 | `search/query.py` | ③ ES 쿼리 본문: 키워드 BM25 · 필터만 · 기준 작품(more_like_this) · 찾는 작품 맨 위 · 제목 찾기(정확히 → 구절 → 2글자 조각) |
 | `search/client/es_client.py` | `CandidateFinder` 의 ES 구현 (별칭 `works_ai`). 연결 안 되면 `SEARCH_UNAVAILABLE` |
-| `search/client/claude_extractor.py` | `ConditionExtractor` 의 Claude(Haiku) 구현. structured outputs, 실패하면 빈 조건 |
-| `answer/service.py` | 인터페이스 `Answerer`, 스트림 조각(`TextDelta` · `AnswerDone`), 후보 밖 · 중복 거르기(`to_recommended`) |
+| `search/client/claude_extractor.py` | `ConditionExtractor` 의 Claude(Haiku) 구현. structured outputs. 실패는 표(`CALL_FAILURES`)대로 로그만 남기고 빈 조건 |
+| `search/client/fallback.py` | 빈 구현: `NotReadyCandidateFinder`(ES 주소 없음 → 항상 `SEARCH_UNAVAILABLE`), `NoConditionExtractor`(조건 추출 없이) |
+| `answer/models.py` | 답변기가 넘기는 조각 `TextDelta`(글 한 조각) · `AnswerDone`(고른 작품 · 거절 여부 · 사용량) |
+| `answer/ports.py` | 인터페이스 `Answerer` |
+| `answer/service.py` | 후보 밖 · 중복 거르고 순위 다시 매기기(`to_recommended`) |
 | `answer/prompt.py` | `prompts/` 의 시스템 프롬프트 · 질문 턴을 읽어 조립, `recommend_works` 도구 정의 |
 | `answer/client/claude_answerer.py` | `Answerer` 의 Claude(Sonnet) 구현. 스트리밍, `recommend_works` 입력 검증 |
 

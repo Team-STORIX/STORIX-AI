@@ -8,11 +8,11 @@ from functools import lru_cache
 import anthropic
 from fastapi import Depends, Request
 
-from serving.answer.service import Answerer
+from serving.answer.ports import Answerer
 from serving.answer.client.claude_answerer import ClaudeAnswerer
 from serving.core.config import Settings, get_settings
-from serving.search.candidates import CandidateFinder
-from serving.search.extract import ConditionExtractor
+from serving.search.ports import CandidateFinder
+from serving.search.ports import ConditionExtractor
 
 
 @lru_cache

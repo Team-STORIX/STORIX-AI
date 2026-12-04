@@ -10,8 +10,8 @@ from elasticsearch import AsyncElasticsearch, ConnectionError, ConnectionTimeout
 from serving.core.catalog import Catalog
 from serving.core.config import Settings
 from serving.search.query import ALIAS, build_query, pick_title_hits, shown_referent_query, title_queries
-from serving.search.candidates import SearchUnavailable
-from serving.search.state import Candidate, SearchState
+from serving.search.exceptions import SearchUnavailable
+from serving.search.models import Candidate, SearchState
 
 log = logging.getLogger(__name__)
 

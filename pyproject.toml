@@ -47,9 +47,11 @@ layers = ["serving.main", "serving.chat", "serving.answer", "serving.search", "s
 [[tool.importlinter.contracts]]
 name = "도메인 안에서 바깥 연결 구현(client)은 도메인 로직이 import 하지 않는다 (주입은 chat.dependencies · main)"
 type = "forbidden"
-source_modules = ["serving.search.candidates", "serving.search.conditions", "serving.search.extract",
-                  "serving.search.filters", "serving.search.query", "serving.search.state",
-                  "serving.answer.service", "serving.answer.prompt", "serving.chat.service"]
+source_modules = ["serving.search.models", "serving.search.ports", "serving.search.exceptions",
+                  "serving.search.prompt", "serving.search.conditions", "serving.search.extract",
+                  "serving.search.candidates", "serving.search.filters", "serving.search.query",
+                  "serving.answer.models", "serving.answer.ports", "serving.answer.service",
+                  "serving.answer.prompt", "serving.chat.service", "serving.chat.summary_log"]
 forbidden_modules = ["serving.search.client", "serving.answer.client"]
 
 [[tool.importlinter.contracts]]

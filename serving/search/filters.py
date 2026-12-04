@@ -17,7 +17,7 @@
 from dataclasses import dataclass, field
 
 from serving.search.candidates import include_adult
-from serving.search.state import SearchState
+from serving.search.models import SearchState
 
 
 @dataclass(frozen=True)

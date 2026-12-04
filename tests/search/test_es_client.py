@@ -13,10 +13,10 @@ from schemas.search import ChatContext, ChatTurn, SearchPolicy, SearchStreamRequ
 from serving.core.catalog import load_catalog_file
 from serving.core.config import Settings
 from serving.search import query
-from serving.search.conditions import Adult, Conditions
+from serving.search.models import Adult, Conditions
 from serving.search.query import build_query, query_text, shown_referent_query, title_queries
-from serving.search.candidates import SearchUnavailable
-from serving.search.state import SearchState
+from serving.search.exceptions import SearchUnavailable
+from serving.search.models import SearchState
 from tests.conftest import CATALOG_FILE
 
 CATALOG = load_catalog_file(CATALOG_FILE)

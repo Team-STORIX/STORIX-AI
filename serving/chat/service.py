@@ -5,7 +5,6 @@ progress → token(여러 번) → works → done, 실패하면 error 로 끝난
 import asyncio
 import logging
 import time
-from contextlib import contextmanager
 from collections.abc import AsyncIterator
 
 import anthropic
@@ -22,52 +21,19 @@ from schemas.events import (
     WorksEvent,
 )
 from schemas.search import SearchStreamRequest
-from serving.core.config import Settings
-from serving.answer.service import AnswerDone, Answerer, TextDelta, to_recommended
-from serving.search.extract import ConditionExtractor, extract
+from serving.answer.models import AnswerDone, TextDelta
+from serving.answer.ports import Answerer
+from serving.answer.service import to_recommended
 from serving.chat.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
-from serving.search.candidates import CandidateFinder, SearchUnavailable, find_candidates, resolve_titles, work_not_found
-from serving.search.state import SearchState
+from serving.chat.summary_log import summary_fields, timed
+from serving.core.config import Settings
+from serving.search.candidates import find_candidates, resolve_titles, work_not_found
+from serving.search.exceptions import SearchUnavailable
+from serving.search.extract import extract
+from serving.search.models import SearchState
+from serving.search.ports import CandidateFinder, ConditionExtractor
 
 log = logging.getLogger(__name__)
-
-
-@contextmanager
-def timed(timings: dict[str, int], stage: str):
-    started = time.monotonic()
-    try:
-        yield
-    finally:
-        timings[stage] = int((time.monotonic() - started) * 1000)
-
-
-def summary_fields(state: SearchState, last: SearchEvent | None, works: int, timings: dict[str, int],
-                   elapsed_ms: int) -> dict:
-    """질문 하나의 요약 로그. 질문 원문 · 키워드 글자는 남기지 않는다 (길이 · enum 값 · 건수만)."""
-    c = state.conditions
-    if isinstance(last, DoneEvent):
-        result = {"status": last.status.value}
-    elif isinstance(last, ErrorEvent):
-        result = {"status": "ERROR", "errorCode": last.code.value}
-    else:
-        result = {"status": "CANCELLED"}  # Spring 이 끊었거나 중간에 멈춤
-    return {
-        **result,
-        "elapsedMs": elapsed_ms,
-        "stageMs": timings,
-        "questionLength": len(state.request.question),
-        "historyTurns": len(state.request.context.turns),
-        "conditions": {
-            "offTopic": c.off_topic, "workTypes": list(c.work_types), "genres": list(c.genres),
-            "platforms": list(c.platforms), "adult": c.adult.value, "keywords": len(c.keywords),
-            "excludeKeywords": len(c.exclude_keywords), "referenceWorks": len(state.reference_work_ids),
-            "excludeWorks": len(c.exclude_work_ids), "refersToShown": c.refers_to_shown,
-            "targetTitles": len(c.target_titles), "targetFound": len(state.target_work_ids),
-        },
-        "candidates": len(state.candidates),
-        "recommended": works,
-        "usage": [u.model_dump(mode="json", by_alias=True) for u in state.usage],
-    }
 
 
 async def handle_question(request: SearchStreamRequest, extractor: ConditionExtractor, finder: CandidateFinder,
