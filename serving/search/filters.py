@@ -1,23 +1,13 @@
-"""② 필터. 조건 추출 결과 · Spring 정책으로 ES bool 쿼리의 filter · must_not 을 만든다.
+"""② 필터. 정책(policy.py)과 조건 추출 결과를 ES bool 쿼리의 filter · must_not 으로 바꾼다.
 
-필터는 점수와 상관없이 후보에서 아예 뺀다. 모델에게 "빼라"고 말로 맡기지 않고 여기서 확실히 지킨다.
-
-| 무엇 | 근거 | 우선순위 |
-| --- | --- | --- |
-| 19금 | 질문 조건 → 없으면 챗봇 설정 (`include_adult`) | 질문 먼저 |
-| 작품 유형 | 질문 조건 → 없으면 챗봇 설정 | 질문 먼저 |
-| 장르 · 플랫폼 | 질문 조건만 | |
-| 서재 | Spring 값만 (`policy.excluded_work_ids`) | 항상 |
-| 이미 보여 준 · 빼 달라고 한 작품 | 대화 맥락 · 질문 조건 | 찾는 작품(target)은 다시 보여 줘도 됨 |
-| 빼는 소재 · 분위기 | 질문 조건. 태그에 있으면 뺀다 | |
-
+무엇을 넣고 뺄지는 policy.py 가 정하고, 여기는 ES 모양만 만든다.
 필드 이름은 indexing/works_ai_index.json 과 같다 (tests/search/test_filters.py 가 확인).
 """
 
 from dataclasses import dataclass, field
 
-from serving.search.candidates import include_adult
 from serving.search.models import SearchState
+from serving.search.policy import excluded_ids, include_adult, work_types
 
 
 @dataclass(frozen=True)
@@ -35,23 +25,6 @@ class SearchFilters:
         return {"bool": body}
 
 
-def work_types(state: SearchState) -> list[str]:
-    stated = list(state.conditions.work_types)
-    return stated or [str(t) for t in state.request.policy.work_types]
-
-
-def excluded_ids(state: SearchState) -> list[int]:
-    """후보에서 뺄 작품. 서재 · 빼 달라고 한 작품 · 이미 보여 준 작품 · 기준 작품 자신. 찾는 작품은 남긴다."""
-    request, conditions = state.request, state.conditions
-    out: list[int] = []
-    for work_id in (*request.policy.excluded_work_ids, *conditions.exclude_work_ids):
-        if work_id not in out:
-            out.append(work_id)
-    keep = set(state.target_work_ids) - set(request.policy.excluded_work_ids) - set(conditions.exclude_work_ids)
-    for work_id in (*request.context.shown_work_ids, *state.reference_work_ids):
-        if work_id not in out and work_id not in keep:
-            out.append(work_id)
-    return out
 
 
 def build_filters(state: SearchState) -> SearchFilters:

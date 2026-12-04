@@ -8,11 +8,10 @@ from schemas.events import ErrorCode, ResultStatus
 from schemas.search import SearchPolicy, SearchStreamRequest
 from schemas.tools import RecommendClue, RecommendPick
 from serving.answer.models import AnswerDone, TextDelta
-from serving.core.config import Settings
-from serving.search.client.fallback import NoConditionExtractor
 from serving.chat.fixed_text import ADULT_NOTICE_TEXT, ADULT_ONLY_TEXT
 from serving.chat.service import handle_question
-from serving.search.client.fallback import NotReadyCandidateFinder
+from serving.core.config import Settings
+from serving.search.client.fallback import NoConditionExtractor, NotReadyCandidateFinder
 from serving.search.models import Candidate
 
 SETTINGS = Settings(internal_token="t", pipeline_version="v-test", answer_timeout_seconds=0.5)
@@ -143,9 +142,8 @@ def test_example_title_pattern():
 
 
 def test_code_found_example_title_becomes_reference_and_drops_title_words():
-    from serving.search.models import Conditions
     from serving.search.candidates import resolve_titles
-    from serving.search.models import SearchState
+    from serving.search.models import Conditions, SearchState
 
     class TitleFinder:
         def __init__(self):

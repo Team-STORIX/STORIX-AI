@@ -4,8 +4,8 @@ import time
 from contextlib import contextmanager
 
 from schemas.events import DoneEvent, ErrorEvent, SearchEvent
-from serving.search.candidates import adult_blocked
 from serving.search.models import SearchState
+from serving.search.policy import adult_blocked
 
 
 @contextmanager

@@ -33,10 +33,11 @@ from serving.chat.fixed_text import (
 )
 from serving.chat.summary_log import summary_fields, timed
 from serving.core.config import Settings
-from serving.search.candidates import adult_blocked, find_candidates, only_adult_asked, resolve_titles, work_not_found
+from serving.search.candidates import find_candidates, resolve_titles, work_not_found
 from serving.search.exceptions import SearchUnavailable
 from serving.search.extract import extract
 from serving.search.models import SearchState
+from serving.search.policy import adult_blocked, only_adult_asked
 from serving.search.ports import CandidateFinder, ConditionExtractor
 
 log = logging.getLogger(__name__)
@@ -87,7 +88,7 @@ async def _steps(state: SearchState, extractor: ConditionExtractor, finder: Cand
         for event in fixed(ADULT_ONLY_TEXT, ResultStatus.NO_RESULT):
             yield event
         return
-    # 19금을 달라고 했지만 인증 전이라 뺐으면, 이후 나가는 글(답변 · 고정 문구) 앞에 안내 한 줄
+    # 19금 정책은 search/policy.py. 막혔으면 이후 나가는 글(답변 · 고정 문구) 앞에 안내
     notice = f"{ADULT_NOTICE_TEXT} " if adult_blocked(state) else ""
 
     try:
