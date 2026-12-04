@@ -34,7 +34,7 @@ aws sts get-caller-identity         # 본인 IAM 계정이 보이면 된다. 없
 ## 이 레포 코드에서 쓸 때
 
 - 덤프의 `genre` · `worksType` · `ageClassification` 은 한글 저장값(`로판`), `platforms` 만 enum 이름(`KAKAO_PAGE`)이다
-- 색인 · 필터 · 계약에는 이름을 쓴다: `catalog.resolve("genre", "로판")` → `ROFAN` (`serving/catalog.py`). 하드코딩하면 `tests/test_no_hardcoded_enums.py` 가 막는다
+- 색인 · 필터 · 계약에는 이름을 쓴다: `catalog.resolve("genre", "로판")` → `ROFAN` (`serving/core/catalog.py`). 하드코딩하면 `tests/test_no_hardcoded_enums.py` 가 막는다
 - 경로는 `~/storix-data/...` 를 그대로 읽는다. 이 레포로 복사하지 않는다
 
 ## 지킬 것

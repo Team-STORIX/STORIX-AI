@@ -4,7 +4,7 @@ import re
 from dataclasses import replace
 from typing import Protocol
 
-from serving.pipeline.state import Candidate, SearchState
+from serving.search.service.state import Candidate, SearchState
 
 
 class SearchUnavailable(Exception):
@@ -83,6 +83,6 @@ def work_not_found(state: SearchState) -> bool:
     return bool(state.conditions.target_titles) and not state.target_work_ids
 
 
-async def search(state: SearchState, finder: CandidateFinder) -> SearchState:
+async def find_candidates(state: SearchState, finder: CandidateFinder) -> SearchState:
     state.candidates = await finder.find(state)
     return state

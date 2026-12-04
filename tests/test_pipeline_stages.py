@@ -3,10 +3,10 @@ import asyncio
 import pytest
 
 from schemas.search import SearchPolicy, SearchStreamRequest
-from serving.pipeline.conditions import Adult, Conditions
-from serving.pipeline.extract import NoConditionExtractor, extract
-from serving.pipeline.search import NotReadyCandidateFinder, SearchUnavailable, include_adult, search
-from serving.pipeline.state import Candidate, SearchState
+from serving.search.service.conditions import Adult, Conditions
+from serving.search.service.extract import NoConditionExtractor, extract
+from serving.search.service.candidates import NotReadyCandidateFinder, SearchUnavailable, find_candidates, include_adult
+from serving.search.service.state import Candidate, SearchState
 
 
 def make_state() -> SearchState:
@@ -27,13 +27,13 @@ def test_extract_without_conditions_keeps_defaults():
 
 
 def test_search_fills_candidates():
-    state = asyncio.run(search(make_state(), OneFinder()))
+    state = asyncio.run(find_candidates(make_state(), OneFinder()))
     assert [c.work_id for c in state.candidates] == [7]
 
 
 def test_search_not_ready_raises():
     with pytest.raises(SearchUnavailable):
-        asyncio.run(search(make_state(), NotReadyCandidateFinder()))
+        asyncio.run(find_candidates(make_state(), NotReadyCandidateFinder()))
 
 
 @pytest.mark.parametrize(

@@ -18,7 +18,7 @@ import httpx
 from fastapi import Request
 
 from schemas.works_catalog import EnumBlock, WorksCatalog
-from serving.config import Settings
+from serving.core.config import Settings
 
 log = logging.getLogger(__name__)
 

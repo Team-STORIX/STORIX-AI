@@ -40,13 +40,25 @@ source_modules = ["schemas"]
 forbidden_modules = ["serving"]
 
 [[tool.importlinter.contracts]]
-name = "파이프라인은 BE 를 직접 부르지 않는다 (httpx 는 serving.catalog 같은 BE 클라이언트에서만)"
-type = "forbidden"
-source_modules = ["serving.pipeline"]
-forbidden_modules = ["httpx"]
+name = "검색 도메인 계층: api → client → service 순서로만 import (service 는 api · client 를 모른다)"
+type = "layers"
+containers = ["serving.search"]
+layers = ["api", "client", "service"]
 
 [[tool.importlinter.contracts]]
-name = "파이프라인은 앱 조립(serving.main)을 import 하지 않는다"
+name = "공통(core)은 도메인 · 앱 조립을 모른다"
 type = "forbidden"
-source_modules = ["serving.pipeline"]
+source_modules = ["serving.core"]
+forbidden_modules = ["serving.search", "serving.main"]
+
+[[tool.importlinter.contracts]]
+name = "서비스는 외부 연결을 직접 하지 않는다 (ES · HTTP 는 client · core 에서만)"
+type = "forbidden"
+source_modules = ["serving.search.service"]
+forbidden_modules = ["httpx", "elasticsearch"]
+
+[[tool.importlinter.contracts]]
+name = "도메인은 앱 조립(serving.main)을 import 하지 않는다"
+type = "forbidden"
+source_modules = ["serving.search"]
 forbidden_modules = ["serving.main"]

@@ -10,25 +10,25 @@ import pytest
 
 from schemas.events import ResultStatus
 from schemas.search import ChatContext, ChatTurn, SearchPolicy, SearchStreamRequest
-from serving.catalog import load_catalog_file
-from serving.config import Settings
-from serving.pipeline.answer import AnswerDone, TextDelta
-from serving.pipeline.conditions import (
+from serving.core.catalog import load_catalog_file
+from serving.core.config import Settings
+from serving.search.service.answer import AnswerDone, TextDelta
+from serving.search.service.conditions import (
     Adult,
     Conditions,
     ExtractResult,
     output_schema,
     parse_conditions,
 )
-from serving.pipeline.extract import (
-    ClaudeConditionExtractor,
+from serving.search.client.claude_extractor import ClaudeConditionExtractor
+from serving.search.service.extract import (
     recent_turns,
     shown_ids,
     system_prompt,
     user_message,
 )
-from serving.pipeline.run import OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT, run_search
-from serving.pipeline.state import Candidate
+from serving.search.service.usecase import OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT, handle_question
+from serving.search.service.state import Candidate
 from tests.conftest import CATALOG_FILE
 
 CATALOG = load_catalog_file(CATALOG_FILE)
@@ -287,7 +287,7 @@ REQUEST = SearchStreamRequest(chat_id=1, message_id=2, user_id=3, question="q",
 
 def run(extractor, finder, answerer):
     async def collect():
-        return [e async for e in run_search(REQUEST, extractor, finder, answerer, SETTINGS)]
+        return [e async for e in handle_question(REQUEST, extractor, finder, answerer, SETTINGS)]
     return asyncio.run(collect())
 
 
@@ -305,7 +305,7 @@ def test_off_topic_ends_with_fixed_text_without_search():
 def test_error_event_carries_usage_so_far():
     class DownFinder(Finder):
         async def resolve_titles(self, titles, strict=False):
-            from serving.pipeline.search import SearchUnavailable
+            from serving.search.service.candidates import SearchUnavailable
             raise SearchUnavailable("down")
 
     events = run(FixedExtractor(Conditions(target_titles=("제목",))), DownFinder(), MustNotAnswer())
@@ -334,8 +334,8 @@ def test_found_titles_continue_and_usage_is_merged():
 
 
 def test_reference_titles_merge_with_shown_reference():
-    from serving.pipeline.search import resolve_titles
-    from serving.pipeline.state import SearchState
+    from serving.search.service.candidates import resolve_titles
+    from serving.search.service.state import SearchState
 
     state = SearchState(request=REQUEST, conditions=Conditions(reference_titles=("기준 작품",),
                                                                reference_work_ids=(102,), adult=Adult.EXCLUDE))

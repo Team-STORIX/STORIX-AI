@@ -6,12 +6,12 @@ import json
 import logging
 
 from schemas.search import SearchPolicy, SearchStreamRequest
-from serving.config import Settings
-from serving.logs import JsonFormatter, bind, bound, setup_logging
-from serving.pipeline.answer import AnswerDone, TextDelta
-from serving.pipeline.extract import NoConditionExtractor
-from serving.pipeline.run import run_search
-from serving.pipeline.state import Candidate
+from serving.core.config import Settings
+from serving.core.logs import JsonFormatter, bind, bound, setup_logging
+from serving.search.service.answer import AnswerDone, TextDelta
+from serving.search.service.extract import NoConditionExtractor
+from serving.search.service.usecase import handle_question
+from serving.search.service.state import Candidate
 
 QUESTION = "비밀스러운 은발 꼬마 육아물"
 
@@ -100,11 +100,11 @@ def summary(handler: Capture) -> dict:
 
 
 def test_summary_log_has_stages_and_no_question_text():
-    handler = capture("serving.pipeline.run")
+    handler = capture("serving.search.service.usecase")
     settings = Settings(internal_token="t")
 
     async def go():
-        return [e async for e in run_search(REQUEST, NoConditionExtractor(), Finder(), Answerer(), settings)]
+        return [e async for e in handle_question(REQUEST, NoConditionExtractor(), Finder(), Answerer(), settings)]
 
     asyncio.run(go())
     line = summary(handler)
@@ -115,11 +115,11 @@ def test_summary_log_has_stages_and_no_question_text():
 
 
 def test_summary_log_when_client_disconnects():
-    handler = capture("serving.pipeline.run")
+    handler = capture("serving.search.service.usecase")
     settings = Settings(internal_token="t")
 
     async def go():
-        stream = run_search(REQUEST, NoConditionExtractor(), Finder(), Answerer(), settings)
+        stream = handle_question(REQUEST, NoConditionExtractor(), Finder(), Answerer(), settings)
         await anext(stream)  # progress 하나 받고 끊음
         await stream.aclose()
 
