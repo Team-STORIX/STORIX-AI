@@ -1,30 +1,16 @@
-"""① 조건 추출. Haiku 가 질문 · 최근 대화를 읽고 Conditions 칸을 채운다 (structured outputs 로 JSON 만 받음).
+"""① 조건 추출 서비스. 프롬프트 만들기 · 단계 함수 · 추출기 인터페이스(ConditionExtractor).
 
-실패해도 질문을 막지 않는다. 모델 호출이 실패 · 시간 초과면 빈 조건으로 넘기고, 검색은 질문 원문으로 돈다.
+Claude(Haiku) 호출 구현은 serving/search/client/claude_extractor.py.
+추출이 실패하면 빈 조건으로 넘기고 검색은 질문 원문으로 돈다.
 19금은 빈 조건이면 Spring 이 넘긴 챗봇 설정을 쓰므로 정책이 풀리지 않는다.
 """
 
-import asyncio
-import json
-import logging
 from typing import Protocol
 
-import anthropic
-
-from schemas.events import Usage
 from schemas.search import ChatContext
-from serving.config import Settings
-from serving.pipeline.conditions import (
-    Catalog,
-    Conditions,
-    ExtractResult,
-    output_schema,
-    parse_conditions,
-)
-from serving.pipeline.prompt import conditions_line
-from serving.pipeline.state import SearchState
-
-log = logging.getLogger(__name__)
+from serving.search.service.conditions import Catalog, ExtractResult
+from serving.search.service.prompt import conditions_line
+from serving.search.service.state import SearchState
 
 # 바이트가 바뀌면 캐시가 깨진다. 요청마다 바뀌는 값(질문 · 대화)은 user 메시지에만 넣는다
 INSTRUCTIONS = """너는 웹툰 · 웹소설 팬덤 앱 STORIX 의 작품 검색에서 질문을 검색 조건으로 바꾸는 단계야.
@@ -93,67 +79,6 @@ class NoConditionExtractor:
 
     async def extract(self, question: str, context: ChatContext) -> ExtractResult:
         return ExtractResult()
-
-
-class ClaudeConditionExtractor:
-    def __init__(self, client: anthropic.AsyncAnthropic, settings: Settings, catalog: Catalog):
-        self._client = client
-        self._settings = settings
-        self._catalog = catalog
-        self._system = system_prompt(catalog)
-        self._schema = output_schema(catalog)
-
-    async def extract(self, question: str, context: ChatContext) -> ExtractResult:
-        limit = self._settings.extract_history_turns
-        try:
-            async with asyncio.timeout(self._settings.extract_timeout_seconds):
-                message = await self._client.messages.create(
-                    model=self._settings.extract_model,
-                    max_tokens=self._settings.extract_max_tokens,
-                    system=[{"type": "text", "text": self._system, "cache_control": {"type": "ephemeral"}}],
-                    thinking={"type": self._settings.extract_thinking},
-                    output_config={"effort": self._settings.extract_effort,
-                                   "format": {"type": "json_schema", "schema": self._schema}},
-                    messages=[{"role": "user", "content": user_message(question, context, limit)}],
-                )
-        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
-            log.exception("조건 추출 API 키 · 권한 오류 (ANTHROPIC_API_KEY 확인), 빈 조건으로 진행")
-            return ExtractResult()
-        except anthropic.BadRequestError:
-            # 모델 · effort · 스키마 같은 설정 문제라 계속 실패한다. 경고가 아니라 오류로 남긴다
-            log.exception("조건 추출 요청 거절(400), 빈 조건으로 진행. 설정 확인 필요")
-            return ExtractResult()
-        except (TimeoutError, anthropic.APIError):
-            log.warning("조건 추출 실패, 빈 조건으로 진행", exc_info=True)
-            return ExtractResult()
-        except Exception:
-            # 인증 정보 없음 같은 SDK 오류도 질문을 막지 않는다
-            log.exception("조건 추출 호출 오류, 빈 조건으로 진행")
-            return ExtractResult()
-        try:
-            return self._result(message, context, limit)
-        except Exception:
-            # 응답 모양이 예상과 달라도 SSE 를 끊지 않는다
-            log.exception("조건 추출 결과 처리 실패, 빈 조건으로 진행")
-            return ExtractResult()
-
-    def _result(self, message, context: ChatContext, limit: int) -> ExtractResult:
-        usage = (Usage(model=message.model, input_tokens=message.usage.input_tokens,
-                       output_tokens=message.usage.output_tokens,
-                       cache_read_tokens=message.usage.cache_read_input_tokens or 0,
-                       cache_write_tokens=message.usage.cache_creation_input_tokens or 0),)
-        if message.stop_reason == "refusal":
-            # 안전 분류기가 거절한 질문은 검색 · 답변으로 넘기지 않는다
-            return ExtractResult(conditions=Conditions(off_topic=True), usage=usage)
-        text = next((block.text for block in message.content if block.type == "text"), "")
-        try:
-            data = json.loads(text)
-        except json.JSONDecodeError:
-            log.warning("조건 추출 결과를 읽지 못함 stop_reason=%s, 빈 조건으로 진행", message.stop_reason)
-            return ExtractResult(usage=usage)
-        if not isinstance(data, dict):
-            return ExtractResult(usage=usage)
-        return ExtractResult(conditions=parse_conditions(data, self._catalog, shown_ids(context, limit)), usage=usage)
 
 
 async def extract(state: SearchState, extractor: ConditionExtractor) -> SearchState:

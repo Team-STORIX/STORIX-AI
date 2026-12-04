@@ -22,12 +22,12 @@ from schemas.events import (
     WorksEvent,
 )
 from schemas.search import SearchStreamRequest
-from serving.config import Settings
-from serving.pipeline.answer import AnswerDone, Answerer, TextDelta, to_recommended
-from serving.pipeline.extract import ConditionExtractor, extract
-from serving.pipeline.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
-from serving.pipeline.search import CandidateFinder, SearchUnavailable, resolve_titles, search, work_not_found
-from serving.pipeline.state import SearchState
+from serving.core.config import Settings
+from serving.search.service.answer import AnswerDone, Answerer, TextDelta, to_recommended
+from serving.search.service.extract import ConditionExtractor, extract
+from serving.search.service.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
+from serving.search.service.candidates import CandidateFinder, SearchUnavailable, find_candidates, resolve_titles, work_not_found
+from serving.search.service.state import SearchState
 
 log = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ def summary_fields(state: SearchState, last: SearchEvent | None, works: int, tim
     }
 
 
-async def run_search(request: SearchStreamRequest, extractor: ConditionExtractor, finder: CandidateFinder,
+async def handle_question(request: SearchStreamRequest, extractor: ConditionExtractor, finder: CandidateFinder,
                      answerer: Answerer, settings: Settings) -> AsyncIterator[SearchEvent]:
     """_run 의 이벤트를 그대로 넘기고, 끝날 때(끊겨도) 요약 로그 한 줄을 남긴다."""
     started = time.monotonic()
@@ -79,7 +79,7 @@ async def run_search(request: SearchStreamRequest, extractor: ConditionExtractor
     last: SearchEvent | None = None
     works = 0
     try:
-        async for event in _run(state, extractor, finder, answerer, settings, timings, started):
+        async for event in _steps(state, extractor, finder, answerer, settings, timings, started):
             if isinstance(event, (DoneEvent, ErrorEvent)):
                 last = event
             elif isinstance(event, WorksEvent):
@@ -90,7 +90,7 @@ async def run_search(request: SearchStreamRequest, extractor: ConditionExtractor
         log.info("search finished", extra={"fields": summary_fields(state, last, works, timings, elapsed)})
 
 
-async def _run(state: SearchState, extractor: ConditionExtractor, finder: CandidateFinder, answerer: Answerer,
+async def _steps(state: SearchState, extractor: ConditionExtractor, finder: CandidateFinder, answerer: Answerer,
                settings: Settings, timings: dict[str, int], started: float) -> AsyncIterator[SearchEvent]:
     request = state.request
 
@@ -119,7 +119,7 @@ async def _run(state: SearchState, extractor: ConditionExtractor, finder: Candid
                 yield event
             return
         with timed(timings, "search"):
-            state = await search(state, finder)
+            state = await find_candidates(state, finder)
     except SearchUnavailable:
         yield ErrorEvent(code=ErrorCode.SEARCH_UNAVAILABLE, message="검색을 할 수 없어요", usage=state.usage)
         return

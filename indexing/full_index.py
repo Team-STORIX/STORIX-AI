@@ -25,7 +25,7 @@ from pydantic import ValidationError
 
 from indexing.es_index import ALIAS, create_index, point_alias
 from schemas.index import IndexWork
-from serving.catalog import Catalog, load_catalog_file
+from serving.core.catalog import Catalog, load_catalog_file
 
 log = logging.getLogger(__name__)
 

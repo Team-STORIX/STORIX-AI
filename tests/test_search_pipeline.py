@@ -7,12 +7,12 @@ import pytest
 from schemas.events import ErrorCode, ResultStatus
 from schemas.search import SearchPolicy, SearchStreamRequest
 from schemas.tools import RecommendClue, RecommendPick
-from serving.pipeline.answer import AnswerDone, TextDelta
-from serving.config import Settings
-from serving.pipeline.extract import NoConditionExtractor
-from serving.pipeline.run import run_search
-from serving.pipeline.search import NotReadyCandidateFinder
-from serving.pipeline.state import Candidate
+from serving.search.service.answer import AnswerDone, TextDelta
+from serving.core.config import Settings
+from serving.search.service.extract import NoConditionExtractor
+from serving.search.service.usecase import handle_question
+from serving.search.service.candidates import NotReadyCandidateFinder
+from serving.search.service.state import Candidate
 
 SETTINGS = Settings(internal_token="t", pipeline_version="v-test", answer_timeout_seconds=0.5)
 REQUEST = SearchStreamRequest(chat_id=1, message_id=2, user_id=3, question="계약결혼 로판",
@@ -49,7 +49,7 @@ def pick(work_id):
 
 async def collect(finder, answerer, extractor=None, request=REQUEST):
     extractor = extractor or NoConditionExtractor()
-    return [event async for event in run_search(request, extractor, finder, answerer, SETTINGS)]
+    return [event async for event in handle_question(request, extractor, finder, answerer, SETTINGS)]
 
 
 def run(finder, answerer, extractor=None, request=REQUEST):
@@ -125,7 +125,7 @@ def test_llm_errors(error, code):
 
 
 def test_same_title_editions_keep_first():
-    from serving.pipeline.answer import to_recommended
+    from serving.search.service.answer import to_recommended
 
     candidates = [Candidate(work_id=1, title="넷카마 펀치!!!", works_type="WEBTOON"),
                   Candidate(work_id=2, title="넷카마 펀치 !!!", works_type="WEBNOVEL"),
@@ -134,7 +134,7 @@ def test_same_title_editions_keep_first():
 
 
 def test_example_title_pattern():
-    from serving.pipeline.search import example_title
+    from serving.search.service.candidates import example_title
     assert example_title("헤테로 연프에서 전애인과 만날 확률 같은 작품을 원해") == "헤테로 연프에서 전애인과 만날 확률"
     assert example_title("'전지적 독자 시점'처럼 재밌는 거") == "전지적 독자 시점"
     assert example_title("화산귀환이랑 비슷한 무협") == "화산귀환"
@@ -142,9 +142,9 @@ def test_example_title_pattern():
 
 
 def test_code_found_example_title_becomes_reference_and_drops_title_words():
-    from serving.pipeline.conditions import Conditions
-    from serving.pipeline.search import resolve_titles
-    from serving.pipeline.state import SearchState
+    from serving.search.service.conditions import Conditions
+    from serving.search.service.candidates import resolve_titles
+    from serving.search.service.state import SearchState
 
     class TitleFinder:
         def __init__(self):

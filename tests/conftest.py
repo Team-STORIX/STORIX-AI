@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from serving.config import get_settings
+from serving.core.config import get_settings
 
 CATALOG_FILE = Path(__file__).parent / "fixtures" / "works_catalog.json"
 

@@ -1,4 +1,4 @@
-"""③ 검색 쿼리 (1차: BM25 + 필터). ES 요청 본문만 만든다. 보내는 건 serving/search_es.py.
+"""③ 검색 쿼리 (1차: BM25 + 필터). ES 요청 본문만 만든다. 보내는 건 serving/search/client/es.py.
 
 | 상황 | 쿼리 |
 | --- | --- |
@@ -13,8 +13,8 @@
 
 import re
 
-from serving.pipeline.filters import build_filters
-from serving.pipeline.state import SearchState
+from serving.search.service.filters import build_filters
+from serving.search.service.state import SearchState
 
 ALIAS = "works_ai"
 # indexing/es_index.py 의 TEXT_FIELDS 와 같다 (tests/test_query.py 가 확인)

@@ -12,7 +12,7 @@ from schemas.events import Usage
 
 
 class Catalog(Protocol):
-    """serving.catalog.Catalog 중 파이프라인이 쓰는 부분. 파이프라인이 BE 클라이언트(httpx)를 import 하지 않게"""
+    """serving.core.catalog.Catalog 중 파이프라인이 쓰는 부분. 파이프라인이 BE 클라이언트(httpx)를 import 하지 않게"""
 
     def names(self, kind: str) -> list[str]: ...
 

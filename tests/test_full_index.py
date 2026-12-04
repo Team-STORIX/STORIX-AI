@@ -8,7 +8,7 @@ import pytest
 
 from indexing.es_index import ALIAS
 from indexing.full_index import SkipWork, build, read_dump, split_names, to_index_work
-from serving.catalog import load_catalog_file
+from serving.core.catalog import load_catalog_file
 from tests.conftest import CATALOG_FILE
 
 CATALOG = load_catalog_file(CATALOG_FILE)

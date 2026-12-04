@@ -1,4 +1,4 @@
-"""장르 · 작품 유형 · 연령가 · 플랫폼 값을 코드에 직접 쓰지 않는다. 값은 serving/catalog.py 의 Catalog 에서 가져온다.
+"""장르 · 작품 유형 · 연령가 · 플랫폼 값을 코드에 직접 쓰지 않는다. 값은 serving/core/catalog.py 의 Catalog 에서 가져온다.
 
 BE enum 이 바뀌면 하드코딩한 값은 조용히 어긋난다. 예: DB 에는 '로판', ES 필터는 'ROFAN' → 검색 0건, 오류 없음.
 문자열 상수만 본다. 주석 · docstring 의 설명은 걸리지 않는다.
@@ -13,7 +13,7 @@ from tests.conftest import CATALOG_FILE
 ROOT = Path(__file__).parent.parent
 SCANNED = ("serving", "indexing")
 # 카탈로그 로더 자신만 예외
-ALLOWED = {Path("serving/catalog.py")}
+ALLOWED = {Path("serving/core/catalog.py")}
 
 
 def banned_literals() -> set[str]:

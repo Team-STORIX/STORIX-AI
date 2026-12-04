@@ -8,9 +8,9 @@ import pytest
 from indexing.es_index import create_index, index_body
 from schemas.index import IndexWork
 from schemas.search import ChatContext, SearchPolicy, SearchStreamRequest
-from serving.pipeline.conditions import Adult, Conditions
-from serving.pipeline.filters import build_filters, excluded_ids, work_types
-from serving.pipeline.state import SearchState
+from serving.search.service.conditions import Adult, Conditions
+from serving.search.service.filters import build_filters, excluded_ids, work_types
+from serving.search.service.state import SearchState
 
 PROPERTIES = index_body()["mappings"]["properties"]
 

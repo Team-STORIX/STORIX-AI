@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from schemas.events import Usage
 from schemas.search import SearchStreamRequest
-from serving.pipeline.conditions import Conditions
+from serving.search.service.conditions import Conditions
 
 
 @dataclass(frozen=True)

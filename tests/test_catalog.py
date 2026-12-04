@@ -6,14 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from schemas.works_catalog import WorksCatalog
-from serving.catalog import (
+from serving.core.catalog import (
     CATALOG_PATH,
     Catalog,
     CatalogUnavailable,
     fetch_catalog,
     load_catalog_file,
 )
-from serving.config import Settings, get_settings
+from serving.core.config import Settings, get_settings
 from tests.conftest import CATALOG_FILE
 
 

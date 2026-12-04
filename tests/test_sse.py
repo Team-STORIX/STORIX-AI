@@ -2,7 +2,7 @@ import asyncio
 import json
 
 from schemas.events import ProgressEvent, ProgressStep, RecommendedWork, WorksEvent
-from serving.sse import HEARTBEAT, format_event, sse_stream
+from serving.search.api.sse import HEARTBEAT, format_event, sse_stream
 
 
 async def collect(events, heartbeat):

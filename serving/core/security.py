@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, status
 
-from serving.config import Settings, get_settings
+from serving.core.config import Settings, get_settings
 
 
 def require_internal_token(
