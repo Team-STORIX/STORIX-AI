@@ -17,7 +17,7 @@ from serving.search.filters import build_filters
 from serving.search.state import SearchState
 
 ALIAS = "works_ai"
-# indexing/es_index.py 의 TEXT_FIELDS 와 같다 (tests/test_query.py 가 확인)
+# indexing/es_index.py 의 TEXT_FIELDS 와 같다 (tests/search/test_es_client.py 가 확인)
 TEXT_FIELDS = ("title^3", "title.bigram", "nicknames^3", "nicknames.bigram", "authors^2",
                "tags.text^2", "description")
 MLT_FIELDS = ("tags.text", "description", "title")
