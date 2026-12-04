@@ -24,10 +24,16 @@ from schemas.search import SearchStreamRequest
 from serving.answer.models import AnswerDone, TextDelta
 from serving.answer.ports import Answerer
 from serving.answer.service import to_recommended
-from serving.chat.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
+from serving.chat.fixed_text import (
+    ADULT_NOTICE_TEXT,
+    ADULT_ONLY_TEXT,
+    NO_CANDIDATE_TEXT,
+    OFF_TOPIC_TEXT,
+    WORK_NOT_FOUND_TEXT,
+)
 from serving.chat.summary_log import summary_fields, timed
 from serving.core.config import Settings
-from serving.search.candidates import find_candidates, resolve_titles, work_not_found
+from serving.search.candidates import adult_blocked, find_candidates, only_adult_asked, resolve_titles, work_not_found
 from serving.search.exceptions import SearchUnavailable
 from serving.search.extract import extract
 from serving.search.models import SearchState
@@ -77,11 +83,18 @@ async def _steps(state: SearchState, extractor: ConditionExtractor, finder: Cand
             yield event
         return
 
+    if only_adult_asked(state):
+        for event in fixed(ADULT_ONLY_TEXT, ResultStatus.NO_RESULT):
+            yield event
+        return
+    # 19금을 달라고 했지만 인증 전이라 뺐으면, 이후 나가는 글(답변 · 고정 문구) 앞에 안내 한 줄
+    notice = f"{ADULT_NOTICE_TEXT} " if adult_blocked(state) else ""
+
     try:
         with timed(timings, "resolveTitles"):
             state = await resolve_titles(state, finder)
         if work_not_found(state):
-            for event in fixed(WORK_NOT_FOUND_TEXT, ResultStatus.WORK_NOT_FOUND):
+            for event in fixed(notice + WORK_NOT_FOUND_TEXT, ResultStatus.WORK_NOT_FOUND):
                 yield event
             return
         with timed(timings, "search"):
@@ -92,11 +105,13 @@ async def _steps(state: SearchState, extractor: ConditionExtractor, finder: Cand
 
     candidates = state.candidates
     if not candidates:
-        for event in fixed(NO_CANDIDATE_TEXT, ResultStatus.NO_RESULT):
+        for event in fixed(notice + NO_CANDIDATE_TEXT, ResultStatus.NO_RESULT):
             yield event
         return
 
     yield ProgressEvent(step=ProgressStep.FOUND, message=f"후보 {len(candidates)}개 찾음")
+    if notice:
+        yield TokenEvent(text=notice)
     done: AnswerDone | None = None
     answer_started = time.monotonic()
     try:

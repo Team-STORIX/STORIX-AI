@@ -8,11 +8,28 @@ from serving.search.ports import CandidateFinder
 
 
 def include_adult(state: SearchState) -> bool:
-    """19금 작품을 후보에 넣을지. 질문 · 대화에서 말한 조건이 먼저고, 없으면 챗봇 설정."""
+    """19금 작품을 후보에 넣을지. 성인 인증 전이면 항상 뺀다 (미성년자가 볼 수 없는 작품은 추천하지 않음).
+    인증됐으면 질문 · 대화에서 말한 조건이 먼저고, 없으면 챗봇 설정."""
+    if not state.request.policy.adult_verified:
+        return False
     stated = state.conditions.stated_adult
     if stated is not None:
         return stated
     return state.request.policy.adult_default
+
+
+def adult_blocked(state: SearchState) -> bool:
+    """19금을 달라고 했는데 성인 인증 전이라 뺐을 때. 답변 앞에 안내를 붙인다."""
+    return state.conditions.stated_adult is True and not state.request.policy.adult_verified
+
+
+def only_adult_asked(state: SearchState) -> bool:
+    """막힌 19금 말고는 찾을 단서가 없을 때. 작품 유형만 말한 경우("19금 웹툰 추천해줘")도 단서 없음으로 본다.
+    이때는 일반 작품을 아무거나 주지 않고 안내 후 다른 단서를 묻는다."""
+    c = state.conditions
+    clues = (c.keywords or c.genres or c.platforms or c.reference_titles or c.target_titles
+             or c.reference_work_ids or c.refers_to_shown)
+    return adult_blocked(state) and not clues
 
 
 # "○○ 같은 작품", "○○ 처럼", "○○ 랑 비슷한" 의 ○○. 문장처럼 생긴 제목은 조건 추출이 제목인 줄 모를 수 있다
