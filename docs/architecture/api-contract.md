@@ -89,6 +89,7 @@ data: {"messageId":31,"status":"OK"}
 | works | `workId` · `reason` · `matchedClues` + 검증용 `candidateWorkIds` | `candidateWorkIds` 를 빼고 제목 · 표지 · 플랫폼 · 장르를 채움 |
 | done | `status` · 모델별 토큰 `usage` · `elapsedMs` | `messageId` · `status`. 토큰 · 시간은 Spring 이 지표로 기록 |
 | error | `code` (TIMEOUT · LLM_UNAVAILABLE · SEARCH_UNAVAILABLE · INVALID_REQUEST · INTERNAL) · `message` | 사용자용 문구로 바꿔 전달 |
+- 스트림 시작 전 오류(토큰 401 · 형식 422 · 그 밖 500)는 SSE 가 아니라 HTTP 상태 + 같은 모양의 JSON `{code, message}` (422 는 `fields` 에 틀린 칸 이름만, 입력 값은 안 돌려줌). Spring 은 2xx 가 아니면 본문을 읽지 않고 INTERNAL 로 넘긴다 (`serving/core/errors.py`)
 - `messageId` · `pipelineVersion` · `rank` 는 GA 이벤트와 서버 기록을 이어 붙이는 키
 
 ## 4. 최종 응답 (대화 기록 조회 형식)

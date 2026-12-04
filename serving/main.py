@@ -9,6 +9,7 @@ from serving.chat.api import router as chat_router
 from serving.chat.dependencies import get_anthropic_client
 from serving.core.catalog import load_catalog
 from serving.core.config import get_settings
+from serving.core.errors import install as install_error_handlers
 from serving.core.logs import setup_logging
 from serving.core.security import require_internal_token
 from serving.search.candidates import NotReadyCandidateFinder
@@ -34,6 +35,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     setup_logging(settings.log_level, settings.log_json)
     app = FastAPI(title="STORIX-AI", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    install_error_handlers(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:
