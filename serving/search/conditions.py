@@ -35,6 +35,8 @@ def output_schema(catalog: Catalog) -> dict:
         "exclude_keywords": _text_list("빼 달라고 한 소재 · 분위기. 예: '피폐한 거 말고' → 피폐"),
         "reference_work_ids": _id_list("이전에 보여 준 작품 중 '이것과 비슷하게'라고 가리킨 작품 ID"),
         "exclude_work_ids": _id_list("이전에 보여 준 작품 중 별로였다 · 봤다 · 빼 달라고 한 작품 ID"),
+        "refers_to_favorites": {"type": "boolean",
+                                "description": "'내 관심 작품이랑 비슷한' 처럼 사용자의 관심 작품을 기준으로 찾으면 true"},
         "refers_to_shown": {"type": "boolean",
                             "description": "이전에 보여 준 작품을 가리키는데 어느 작품인지 ID 로 확신할 수 없을 때 true"},
         "target_titles": _text_list("사용자가 제목을 말하고 그 작품 자체를 찾는 경우의 제목"),
@@ -93,6 +95,7 @@ def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int]) -> 
         reference_work_ids=_ids(data.get("reference_work_ids"), shown_work_ids),
         exclude_work_ids=_ids(data.get("exclude_work_ids"), shown_work_ids),
         refers_to_shown=data.get("refers_to_shown") is True and bool(shown_work_ids),
+        refers_to_favorites=data.get("refers_to_favorites") is True,
         target_titles=_texts(data.get("target_titles")),
         reference_titles=_texts(data.get("reference_titles")),
     )

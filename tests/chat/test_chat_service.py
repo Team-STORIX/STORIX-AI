@@ -8,7 +8,7 @@ from schemas.events import ErrorCode, ResultStatus
 from schemas.search import SearchPolicy, SearchStreamRequest
 from schemas.tools import RecommendClue, RecommendPick
 from serving.answer.models import AnswerDone, TextDelta
-from serving.chat.fixed_text import ADULT_REQUIRED_TEXT, ADULT_SETTING_OFF_TEXT
+from serving.chat.fixed_text import ADULT_REQUIRED_TEXT, ADULT_SETTING_OFF_TEXT, FAVORITES_EMPTY_TEXT
 from serving.chat.service import handle_question
 from serving.core.config import Settings
 from serving.search.client.fallback import NoConditionExtractor, NotReadyCandidateFinder
@@ -200,3 +200,31 @@ def test_adult_request_with_setting_on_searches_normally():
     answerer = FakeAnswerer(items=[TextDelta("골랐어요"), AnswerDone(picks=[pick(1)], refused=False)])
     events = run(FixedFinder(CANDIDATES), answerer, AdultExtractor(), request)
     assert text_of(events) == "골랐어요" and events[-1].status is ResultStatus.OK
+
+
+def test_favorites_request_without_favorites_asks_other_clues():
+    events = run(NoSearch([]), FakeAnswerer(), FavoritesExtractor())
+    assert text_of(events) == FAVORITES_EMPTY_TEXT
+    assert events[-1].status is ResultStatus.NO_RESULT
+
+
+class FavoritesExtractor:
+    async def extract(self, question, context):
+        from serving.search.models import Conditions, ExtractResult
+        return ExtractResult(conditions=Conditions(refers_to_favorites=True))
+
+
+def test_favorites_become_reference_and_are_excluded():
+    seen = {}
+
+    class Spy(FixedFinder):
+        async def find(self, state):
+            from serving.search.policy import excluded_ids
+            seen["reference"], seen["excluded"] = state.reference_work_ids, excluded_ids(state)
+            return self.candidates
+
+    request = REQUEST.model_copy(update={"policy": SearchPolicy(adult_default=False, adult_verified=False,
+                                                               favorite_work_ids=[11, 12])})
+    answerer = FakeAnswerer(items=[TextDelta("골랐어요"), AnswerDone(picks=[pick(1)], refused=False)])
+    run(Spy(CANDIDATES), answerer, FavoritesExtractor(), request)
+    assert seen["reference"] == (11, 12) and {11, 12} <= set(seen["excluded"])

@@ -165,6 +165,14 @@
           "title": "Excludedworkids",
           "type": "array"
         },
+        "favoriteWorkIds": {
+          "description": "관심 작품 ID, 최근에 담은 순서 (최대 20개). \"내 관심 작품이랑 비슷한\" 질문의 기준. 없으면 빈 배열",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Favoriteworkids",
+          "type": "array"
+        },
         "preferredWorkId": {
           "anyOf": [
             {
