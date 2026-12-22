@@ -36,7 +36,7 @@ CONTEXT = ChatContext(
 
 
 def output(**overrides) -> dict:
-    base = {"off_topic": False, "work_types": [], "genres": [], "platforms": [], "adult": "UNSPECIFIED", "purpose": "FIND",
+    base = {"off_topic": False, "inappropriate": False, "work_types": [], "genres": [], "platforms": [], "adult": "UNSPECIFIED", "purpose": "FIND",
             "keywords": [], "exclude_keywords": [], "reference_work_ids": [], "exclude_work_ids": [],
             "refers_to_shown": False, "refers_to_favorites": False,
             "target_titles": [], "reference_titles": []}
@@ -357,3 +357,8 @@ def test_purpose_parsed_and_defaults_to_find(value, expected):
 def test_refers_to_favorites_parsed():
     assert parse_conditions(output(refers_to_favorites=True), CATALOG, set()).refers_to_favorites is True
     assert parse_conditions(output(refers_to_favorites="yes"), CATALOG, set()).refers_to_favorites is False
+
+
+def test_inappropriate_parsed():
+    assert parse_conditions(output(inappropriate=True), CATALOG, set()).inappropriate is True
+    assert parse_conditions(output(), CATALOG, set()).inappropriate is False

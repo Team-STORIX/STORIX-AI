@@ -34,7 +34,7 @@ def summary_fields(state: SearchState, last: SearchEvent | None, works: int, tim
         "questionLength": len(state.request.question),
         "historyTurns": len(state.request.context.turns),
         "conditions": {
-            "offTopic": c.off_topic, "workTypes": list(c.work_types), "genres": list(c.genres),
+            "offTopic": c.off_topic, "inappropriate": c.inappropriate, "workTypes": list(c.work_types), "genres": list(c.genres),
             "platforms": list(c.platforms), "adult": c.adult.value, "adultBlocked": adult_request_blocked(state), "purpose": c.purpose.value,
             "keywords": len(c.keywords),
             "excludeKeywords": len(c.exclude_keywords), "referenceWorks": len(state.reference_work_ids),

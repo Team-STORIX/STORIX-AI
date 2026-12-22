@@ -4,6 +4,7 @@ from schemas.search import ChatContext, SearchPolicy
 from serving.chat.fixed_text import (
     ADULT_REQUIRED_TEXT,
     ADULT_SETTING_OFF_TEXT,
+    INAPPROPRIATE_TEXT,
     OFF_TOPIC_TEXT,
     WORK_NOT_FOUND_TEXT,
     no_result_text,
@@ -54,7 +55,7 @@ def test_user_turn_keeps_question_as_is():
 
 
 def test_fixed_texts_are_short_haeyo_sentences():
-    for text in (OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT, ADULT_REQUIRED_TEXT, ADULT_SETTING_OFF_TEXT,
+    for text in (OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT, ADULT_REQUIRED_TEXT, ADULT_SETTING_OFF_TEXT, INAPPROPRIATE_TEXT,
                  no_result_text(()), no_result_text(("회귀",))):
         assert 0 < len(text) <= 80
         assert text.endswith(("요.", "요?"))

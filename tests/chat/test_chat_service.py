@@ -8,7 +8,7 @@ from schemas.events import ErrorCode, ResultStatus
 from schemas.search import SearchPolicy, SearchStreamRequest
 from schemas.tools import RecommendClue, RecommendPick
 from serving.answer.models import AnswerDone, TextDelta
-from serving.chat.fixed_text import ADULT_REQUIRED_TEXT, ADULT_SETTING_OFF_TEXT, FAVORITES_EMPTY_TEXT
+from serving.chat.fixed_text import ADULT_REQUIRED_TEXT, ADULT_SETTING_OFF_TEXT, FAVORITES_EMPTY_TEXT, INAPPROPRIATE_TEXT
 from serving.chat.service import handle_question
 from serving.core.config import Settings
 from serving.search.client.fallback import NoConditionExtractor, NotReadyCandidateFinder
@@ -228,3 +228,19 @@ def test_favorites_become_reference_and_are_excluded():
     answerer = FakeAnswerer(items=[TextDelta("골랐어요"), AnswerDone(picks=[pick(1)], refused=False)])
     run(Spy(CANDIDATES), answerer, FavoritesExtractor(), request)
     assert seen["reference"] == (11, 12) and {11, 12} <= set(seen["excluded"])
+
+
+class FlagExtractor:
+    def __init__(self, **conditions):
+        self.conditions = conditions
+
+    async def extract(self, question, context):
+        from serving.search.models import Conditions, ExtractResult
+        return ExtractResult(conditions=Conditions(**self.conditions))
+
+
+@pytest.mark.parametrize("conditions", [{"inappropriate": True}, {"inappropriate": True, "off_topic": True}])
+def test_inappropriate_input_gets_fixed_text_without_search(conditions):
+    events = run(NoSearch([]), FakeAnswerer(), FlagExtractor(**conditions))
+    assert text_of(events) == INAPPROPRIATE_TEXT
+    assert events[-1].status is ResultStatus.OFF_TOPIC and events[-2].recommended_works == []

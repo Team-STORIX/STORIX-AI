@@ -24,6 +24,8 @@ def output_schema(catalog: Catalog) -> dict:
     """structured outputs 에 넘길 JSON Schema. catalog 가 같으면 바이트가 같아 캐시가 깨지지 않는다."""
     properties = {
         "off_topic": {"type": "boolean", "description": "작품 찾기 · 추천과 상관없는 질문이면 true"},
+        "inappropriate": {"type": "boolean",
+                          "description": "누군가를 향한 욕설 · 비하 · 혐오, 작품과 무관한 성적 · 폭력 묘사 요구면 true. 작품의 소재 · 장르는 false"},
         "work_types": _enum_list(catalog.names("works_type"), "사용자가 말한 작품 유형. 말 안 했으면 빈 배열"),
         "genres": _enum_list(catalog.names("genre"), "사용자가 말한 장르. 말 안 했으면 빈 배열"),
         "platforms": _enum_list(catalog.names("platform"), "사용자가 말한 연재 플랫폼. 말 안 했으면 빈 배열"),
@@ -85,6 +87,7 @@ def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int]) -> 
     exclude_keywords = tuple(k for k in _texts(data.get("exclude_keywords")) if k not in keywords)
     return Conditions(
         off_topic=data.get("off_topic") is True,
+        inappropriate=data.get("inappropriate") is True,
         work_types=_known(data.get("work_types"), set(catalog.names("works_type"))),
         genres=_known(data.get("genres"), set(catalog.names("genre"))),
         platforms=_known(data.get("platforms"), set(catalog.names("platform"))),

@@ -21,6 +21,8 @@ class Purpose(StrEnum):
 @dataclass(frozen=True)
 class Conditions:
     off_topic: bool = False
+    # 누군가를 향한 욕설 · 비하 · 혐오, 작품과 무관한 성적 · 폭력 묘사 요구 (운영 정책 1-2). 검색하지 않고 안내
+    inappropriate: bool = False
     work_types: tuple[str, ...] = ()
     genres: tuple[str, ...] = ()
     platforms: tuple[str, ...] = ()
