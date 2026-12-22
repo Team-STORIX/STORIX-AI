@@ -27,9 +27,9 @@ from serving.answer.service import to_recommended
 from serving.chat.fixed_text import (
     ADULT_REQUIRED_TEXT,
     ADULT_SETTING_OFF_TEXT,
-    NO_CANDIDATE_TEXT,
     OFF_TOPIC_TEXT,
     WORK_NOT_FOUND_TEXT,
+    no_result_text,
 )
 from serving.chat.summary_log import summary_fields, timed
 from serving.core.config import Settings
@@ -106,7 +106,7 @@ async def _steps(state: SearchState, extractor: ConditionExtractor, finder: Cand
 
     candidates = state.candidates
     if not candidates:
-        for event in fixed(NO_CANDIDATE_TEXT, ResultStatus.NO_RESULT):
+        for event in fixed(no_result_text(state.conditions.keywords), ResultStatus.NO_RESULT):
             yield event
         return
 

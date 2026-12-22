@@ -1,7 +1,13 @@
 """prompts/ 파일로 옮긴 답변 프롬프트 (AI-09a). 글 내용이 아니라 조립 결과의 모양을 지킨다."""
 
 from schemas.search import ChatContext, SearchPolicy
-from serving.chat.fixed_text import NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT
+from serving.chat.fixed_text import (
+    ADULT_REQUIRED_TEXT,
+    ADULT_SETTING_OFF_TEXT,
+    OFF_TOPIC_TEXT,
+    WORK_NOT_FOUND_TEXT,
+    no_result_text,
+)
 from serving.answer.prompt import PROMPTS_DIR, SYSTEM_PROMPT, user_turn
 from serving.search.models import Candidate
 
@@ -48,6 +54,19 @@ def test_user_turn_keeps_question_as_is():
 
 
 def test_fixed_texts_are_short_haeyo_sentences():
-    for text in (NO_CANDIDATE_TEXT, OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT):
+    for text in (OFF_TOPIC_TEXT, WORK_NOT_FOUND_TEXT, ADULT_REQUIRED_TEXT, ADULT_SETTING_OFF_TEXT,
+                 no_result_text(()), no_result_text(("회귀",))):
         assert 0 < len(text) <= 80
         assert text.endswith(("요.", "요?"))
+
+
+def test_off_topic_is_planning_text():
+    assert OFF_TOPIC_TEXT == "저는 스토릭스에서 웹툰과 웹소설을 찾는 일을 도와드려요. 찾고 싶은 작품을 알려 주세요."
+
+
+def test_no_result_text_follows_number_of_clues():
+    # 기획 02 2-4: 조건이 여럿이면 하나 고르기, 하나 이하면 다른 특징 묻기
+    assert no_result_text(("학교 배경", "타임리프", "요리")) == (
+        "말씀하신 조건에 맞는 작품을 찾지 못했어요. 학교 배경, 타임리프, 요리 중 꼭 포함하고 싶은 조건 하나를 골라 주실래요?")
+    assert no_result_text(("회귀",)) == "말씀하신 조건에 맞는 작품을 찾지 못했어요. 다른 특징이 기억나면 알려 주세요."
+    assert no_result_text(()) == no_result_text(("회귀",))
