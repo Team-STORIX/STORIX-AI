@@ -28,6 +28,7 @@ from serving.chat.fixed_text import (
     ADULT_REQUIRED_TEXT,
     ADULT_SETTING_OFF_TEXT,
     FAVORITES_EMPTY_TEXT,
+    INAPPROPRIATE_TEXT,
     OFF_TOPIC_TEXT,
     WORK_NOT_FOUND_TEXT,
     no_result_text,
@@ -79,6 +80,12 @@ async def _steps(state: SearchState, extractor: ConditionExtractor, finder: Cand
         return [TokenEvent(text=text),
                 WorksEvent(recommended_works=[], candidate_work_ids=[], pipeline_version=settings.pipeline_version),
                 DoneEvent(status=status, usage=state.usage, elapsed_ms=elapsed_ms())]
+
+    # 부적절한 입력이 먼저 (범위 밖보다 우선). 상태는 범위 밖과 같게 OFF_TOPIC
+    if state.conditions.inappropriate:
+        for event in fixed(INAPPROPRIATE_TEXT, ResultStatus.OFF_TOPIC):
+            yield event
+        return
 
     if state.conditions.off_topic:
         for event in fixed(OFF_TOPIC_TEXT, ResultStatus.OFF_TOPIC):
