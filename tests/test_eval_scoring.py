@@ -213,3 +213,41 @@ def test_score_cli_writes_report_and_unjudged(tmp_path, capsys):
     unjudged = [json.loads(x) for x in (out.parent / "unjudged.jsonl").read_text(encoding="utf-8").splitlines()]
     assert unjudged[0] == {"questionId": "a", "workId": 1, "question": "질문", "criteria": "회귀 무협"}
     assert "Precision@5 -" in capsys.readouterr().out
+
+
+def sse(rec: list[int], status: str = "OK") -> str:
+    works = [{"rank": i + 1, "workId": w, "reason": "r", "matchedClues": []} for i, w in enumerate(rec)]
+    return (f'event: token\ndata: {{"event":"token","text":"골랐어요"}}\n\n'
+            f'event: works\ndata: {json.dumps({"event": "works", "recommendedWorks": works, "candidateWorkIds": [5, 7, 9]})}\n\n'
+            f'event: done\ndata: {{"event":"done","status":"{status}","usage":[],"elapsedMs":10}}\n\n')
+
+
+def chain_case(**expect) -> SearchCase:
+    return SearchCase.model_validate({"questionId": "f1", "question": "다른 거", "policy": POLICY,
+                                      "priorQuestions": ["회귀물 추천해 줘"], "expect": expect})
+
+
+def test_prior_questions_become_context_and_shown_works_are_excluded():
+    bodies = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        return httpx.Response(200, text=sse([5, 7] if len(bodies) == 1 else [5, 9]))
+
+    run = run_one(mock_client(handler), TARGETS["spring"], 0, chain_case())
+    assert [b["question"] for b in bodies] == ["회귀물 추천해 줘", "다른 거"]
+    ctx = bodies[1]["context"]
+    assert ctx["shownWorkIds"] == [5, 7]
+    assert ctx["turns"][-1] == {"role": "assistant", "text": "골랐어요", "workIds": [5, 7]}
+    assert run.prior_work_ids == [5, 7] and run.recommended_work_ids == [5, 9]
+    assert EXCLUDED in check_case(from_search(chain_case()), run, None)
+    assert EXCLUDED not in check_case(from_search(chain_case(excludeShown=False)), run, None)
+
+
+def test_failed_prior_turn_fails_the_case():
+    def handler(request):
+        return httpx.Response(200, text='event: error\ndata: {"event":"error","code":"TIMEOUT","message":"m","usage":[]}\n\n')
+
+    run = run_one(mock_client(handler), TARGETS["spring"], 0, chain_case())
+    assert run.error_code == ErrorCode.TIMEOUT and run.status is None

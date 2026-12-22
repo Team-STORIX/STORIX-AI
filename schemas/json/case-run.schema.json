@@ -139,6 +139,14 @@
       },
       "title": "Usage",
       "type": "array"
+    },
+    "priorWorkIds": {
+      "description": "앞 턴(prior_questions)에서 보여 준 작품",
+      "items": {
+        "type": "integer"
+      },
+      "title": "Priorworkids",
+      "type": "array"
     }
   },
   "required": [

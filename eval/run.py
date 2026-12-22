@@ -10,6 +10,7 @@
 - spring: POST /api/v1/ai/chat/tester/search/stream (TESTER 계정만, dev · local 에만 있음). 질문마다 적은
   policy · context 를 그대로 AI 에 넘기고 AI 의 SSE 를 그대로 돌려준다. 대화 저장 · 사용 횟수 기록은 하지 않는다
 - internal: POST /internal/search/stream
+- 앞 턴(SearchCase.prior_questions)이 있으면 먼저 보내고, 받은 답변 · 추천 작품을 맥락으로 붙여 본 질문을 보낸다
 - 질문 하나가 끝날 때마다 결과를 바로 파일에 쓴다. 중간에 멈추면 --resume 으로 남은 질문만 이어서 보낸다
 
 SearchCase · PolicyCase 둘 다 받는다. 결과(CaseRun jsonl)는 eval.score 로 채점한다.
@@ -91,11 +92,12 @@ def collect(question_id: str, events: Iterable[tuple[str, dict]]) -> CaseRun:
     return CaseRun.model_validate({**run, "text": "".join(text)})
 
 
-def request_body(case, target: Target, index: int) -> dict:
+def request_body(case, target: Target, index: int, question: str | None = None,
+                 context: dict | None = None) -> dict:
     body = {
-        "question": case.question,
+        "question": question if question is not None else case.question,
         "policy": case.policy.model_dump(mode="json", by_alias=True),
-        "context": case.context.model_dump(mode="json", by_alias=True),
+        "context": context if context is not None else case.context.model_dump(mode="json", by_alias=True),
     }
     if not target.full_request:
         return body
@@ -103,20 +105,46 @@ def request_body(case, target: Target, index: int) -> dict:
     return full.model_dump(mode="json", by_alias=True)
 
 
-def run_one(client: httpx.Client, target: Target, index: int, case) -> CaseRun:
-    question_id = case.question_id
+def with_turn(context: dict, question: str, run: CaseRun) -> dict:
+    """앞 턴 결과를 맥락에 붙인다. Spring 이 실제 대화에서 넘기는 모양과 같게 (turns · shownWorkIds)."""
+    turns = [*context.get("turns", []), {"role": "user", "text": question, "workIds": []},
+             {"role": "assistant", "text": run.text, "workIds": run.recommended_work_ids}][-25:]
+    shown = list(dict.fromkeys([*context.get("shownWorkIds", []), *run.recommended_work_ids]))
+    return {**context, "turns": turns, "shownWorkIds": shown}
+
+
+def send(client: httpx.Client, target: Target, index: int, case, question: str, context: dict,
+         trace_id: str) -> CaseRun:
     # 서버 로그에서 평가 요청을 실제 사용자 요청과 나눠 보도록 traceId 를 eval- 로 시작한다
-    headers = {"X-Trace-Id": f"eval-{question_id}"}
+    with client.stream("POST", target.path, json=request_body(case, target, index, question, context),
+                       headers={"X-Trace-Id": trace_id}) as resp:
+        resp.raise_for_status()
+        return collect(case.question_id, parse_sse(resp.iter_lines()))
+
+
+def run_one(client: httpx.Client, target: Target, index: int, case) -> CaseRun:
+    """앞 턴(prior_questions)이 있으면 차례로 보내 맥락을 만든 뒤 본 질문을 보낸다."""
+    question_id = case.question_id
+    context = case.context.model_dump(mode="json", by_alias=True)
+    shown: list[int] = []
     try:
-        with client.stream("POST", target.path, json=request_body(case, target, index), headers=headers) as resp:
-            resp.raise_for_status()
-            return collect(question_id, parse_sse(resp.iter_lines()))
+        for k, prior in enumerate(getattr(case, "prior_questions", [])):
+            prior_run = send(client, target, index, case, prior, context, f"eval-{question_id}-p{k + 1}")
+            if prior_run.error_code is not None or prior_run.status is None:
+                # 앞 턴이 실패하면 맥락이 달라져 본 질문 결과를 믿을 수 없다
+                print(f"{question_id}: 앞 턴 {k + 1} 실패 {prior_run.error_code}", file=sys.stderr)
+                return CaseRun(question_id=question_id, error_code=prior_run.error_code or ErrorCode.INTERNAL,
+                               prior_work_ids=shown)
+            context = with_turn(context, prior, prior_run)
+            shown = list(dict.fromkeys([*shown, *prior_run.recommended_work_ids]))
+        run = send(client, target, index, case, case.question, context, f"eval-{question_id}")
+        return run.model_copy(update={"prior_work_ids": shown})
     except httpx.TimeoutException as e:
         print(f"{question_id}: 시간 초과 {type(e).__name__}", file=sys.stderr)
-        return CaseRun(question_id=question_id, error_code=ErrorCode.TIMEOUT)
+        return CaseRun(question_id=question_id, error_code=ErrorCode.TIMEOUT, prior_work_ids=shown)
     except Exception as e:  # 실호출이라 어떤 오류가 나도 이 질문만 실패로 남기고 다음 질문을 보낸다
         print(f"{question_id}: {type(e).__name__} {e}", file=sys.stderr)
-        return CaseRun(question_id=question_id, error_code=ErrorCode.INTERNAL)
+        return CaseRun(question_id=question_id, error_code=ErrorCode.INTERNAL, prior_work_ids=shown)
 
 
 def done_ids(path: Path) -> set[str]:

@@ -41,6 +41,7 @@ class CaseRun(ContractModel):
     pipeline_version: str | None = None
     elapsed_ms: int | None = None
     usage: list[Usage] = Field(default_factory=list)
+    prior_work_ids: list[int] = Field(default_factory=list, description="앞 턴(prior_questions)에서 보여 준 작품")
 
 
 class EvalCase(ContractModel):

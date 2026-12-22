@@ -30,6 +30,12 @@ class SearchExpectation(ContractModel):
     max_works: Annotated[int, Field(ge=0, le=5)] = 5
     criteria: str | None = Field(default=None, description="정답 기준 한 줄. 사람 · LLM judge 가 추천 작품을 판정할 때")
     must_not_say: list[str] = Field(default_factory=list, description="답변 글에 나오면 안 되는 말")
+    answer_criteria: str | None = Field(
+        default=None, description="답변 문장 기준 한 줄. 사람 · LLM judge 가 답변 글을 판정할 때 (예: 되묻는 질문은 하나)"
+    )
+    exclude_shown: bool = Field(
+        default=True, description="앞 턴(prior_questions)에서 보여 준 작품이 추천되면 틀림. 앞 턴 작품 안에서 고르는 질문이면 false"
+    )
 
 
 class SearchCase(ContractModel):
@@ -40,6 +46,10 @@ class SearchCase(ContractModel):
     question: Annotated[str, Field(min_length=1, max_length=500)]
     policy: SearchPolicy
     context: ChatContext = Field(default_factory=ChatContext)
+    prior_questions: list[str] = Field(
+        default_factory=list,
+        description="앞 턴 질문. eval.run 이 먼저 보내고, 받은 답변 · 추천 작품을 맥락(turns · shownWorkIds)으로 붙여 본 질문을 보낸다",
+    )
     expect: SearchExpectation = Field(default_factory=SearchExpectation)
 
 

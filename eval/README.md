@@ -58,10 +58,12 @@ uv run python -m eval.score --cases eval/datasets/search.jsonl --runs eval/resul
 | 좁은 질문 (정답이 몇 개로 정해짐: 장면 기억 · 작품 찾기) | `goldWorkIds` | 정답이 후보 10개 안에 들었나 (Recall@10 · MRR), 추천에 있나 |
 | 넓은 질문 (회귀물 · 로판 추천) | `worksTypes` · `genres` · `platforms` · `excludedGenres` + `criteria` + 예시 `acceptableWorkIds` | 조건 위반은 작품 값으로 자동, 나머지는 판정 기록으로 Precision@5 |
 | 거절 · 결과 없음 | `statuses` (`OFF_TOPIC` · `NO_RESULT` · `WORK_NOT_FOUND`) + `maxWorks: 0` | 상태 · 카드 수 |
-| 비슷한 작품 · 이어지는 질문 | `excludedWorkIds` (기준 작품 · 이미 보여 준 작품) + `context` | 제외 작품이 나왔나 |
+| 비슷한 작품 | `excludedWorkIds` (기준 작품 · 서재 작품) | 제외 작품이 나왔나 |
+| 이어지는 질문 | `priorQuestions` (앞 턴 질문). `eval.run` 이 먼저 보내고 받은 답변 · 추천 작품을 맥락으로 붙여 본 질문을 보낸다 | 앞 턴에 보여 준 작품이 다시 나왔나 (`excludeShown`, 앞 턴 작품 안에서 고르는 질문이면 false). 앞 턴이 실패하면 그 질문은 오류 |
 
 - 장르 · 유형 · 플랫폼 값은 catalog 이름 (`ROFAN`, `WEBTOON`, `KAKAO_PAGE`)
 - `statuses` 를 안 적으면 `OK`, `maxWorks` 를 안 적으면 5
+- `answerCriteria` 는 답변 문장 기준 한 줄 (사람 · LLM 판정용, 예: 되묻는 질문은 하나). 지금 채점 스크립트는 읽기만 하고 판정하지 않는다
 
 ## 채점 항목
 

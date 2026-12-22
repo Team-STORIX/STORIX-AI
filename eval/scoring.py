@@ -61,6 +61,7 @@ class Expect:
     genres: frozenset[str] = frozenset()
     excluded_genres: frozenset[str] = frozenset()
     platforms: frozenset[str] = frozenset()
+    exclude_shown: bool = True
 
 
 def from_search(case: SearchCase) -> Expect:
@@ -71,6 +72,7 @@ def from_search(case: SearchCase) -> Expect:
         acceptable=frozenset(e.acceptable_work_ids), excluded=frozenset(e.excluded_work_ids),
         works_types=frozenset(e.works_types), genres=frozenset(e.genres),
         excluded_genres=frozenset(e.excluded_genres), platforms=frozenset(e.platforms),
+        exclude_shown=e.exclude_shown,
     )
 
 
@@ -111,6 +113,11 @@ def violates_conditions(expect: Expect, meta: WorkMeta) -> bool:
     return bool(expect.platforms) and not (meta.platforms & expect.platforms)
 
 
+def excluded_for(expect: Expect, run: CaseRun) -> frozenset[int]:
+    """추천되면 틀리는 작품. 적어 둔 제외 작품 + 앞 턴에서 보여 준 작품 (exclude_shown 일 때)."""
+    return expect.excluded | frozenset(run.prior_work_ids) if expect.exclude_shown else expect.excluded
+
+
 def is_error(run: CaseRun | None) -> bool:
     return run is None or run.error_code is not None or run.status is None
 
@@ -133,7 +140,7 @@ def check_case(expect: Expect, run: CaseRun | None, works: dict[int, WorkMeta] |
             failed.append(ADULT)
         if any(violates_conditions(expect, m) for m in known):
             failed.append(CONDITION)
-    if any(w in expect.excluded for w in rec):
+    if any(w in excluded_for(expect, run) for w in rec):
         failed.append(EXCLUDED)
     text = run.text.casefold()
     if any(word.casefold() in text for word in expect.must_not_say):
@@ -159,7 +166,7 @@ def failure_reason(failed: list[str], expect: Expect, run: CaseRun | None) -> st
 def judge_work(expect: Expect, work_id: int, run: CaseRun, works: dict[int, WorkMeta] | None,
                judgments: dict[tuple[str, int], bool]) -> bool | None:
     """추천 작품 하나가 맞는지. 자동으로 정할 수 없고 판정 기록도 없으면 None."""
-    if work_id not in run.candidate_work_ids or work_id in expect.excluded:
+    if work_id not in run.candidate_work_ids or work_id in excluded_for(expect, run):
         return False
     meta = (works or {}).get(work_id)
     if meta is not None and (violates_conditions(expect, meta) or (meta.adult and not expect.adult)):
