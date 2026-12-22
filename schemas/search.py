@@ -21,7 +21,7 @@ class SearchPolicy(ContractModel):
     excluded_work_ids: list[int] = Field(
         default_factory=list, description="서재에 있는 작품. 작품 추천일 때 빼고, 작품 찾기면 남긴다 (AI 가 질문 목적으로 정함)"
     )
-    tutorial_work_id: int | None = Field(
+    preferred_work_id: int | None = Field(
         default=None,
         description="튜토리얼에서 고른 서재 작품 (\"어떤 작품과 비슷한 작품을 찾고 있나요?\"). 질문에 단서가 없을 때 비슷한 작품을 찾는 기준. 안 골랐으면 null",
     )

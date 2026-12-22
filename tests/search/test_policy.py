@@ -9,7 +9,7 @@ from serving.search.policy import (
     adult_request_blocked,
     excluded_ids,
     include_adult,
-    tutorial_reference,
+    preferred_reference,
     work_types,
 )
 
@@ -78,16 +78,16 @@ def test_library_kept_when_finding_a_work():
     assert excluded_ids(state(library=(1, 2))) == []
 
 
-def tutorial_state(conditions=Conditions(), tutorial=42) -> SearchState:
+def preferred_state(conditions=Conditions(), preferred=42) -> SearchState:
     request = SearchStreamRequest(chat_id=1, message_id=2, user_id=3, question="추천해 줘",
-                                  policy=SearchPolicy(adult_default=False, adult_verified=True, tutorial_work_id=tutorial))
+                                  policy=SearchPolicy(adult_default=False, adult_verified=True, preferred_work_id=preferred))
     return SearchState(request=request, conditions=conditions)
 
 
-def test_tutorial_work_used_only_without_clues():
-    assert tutorial_reference(tutorial_state()) == 42
-    assert tutorial_reference(tutorial_state(Conditions(work_types=("WEBTOON",)))) == 42  # 유형만은 단서 아님
-    assert tutorial_reference(tutorial_state(Conditions(keywords=("회귀",)))) is None
-    assert tutorial_reference(tutorial_state(Conditions(genres=("ROFAN",)))) is None
-    assert tutorial_reference(tutorial_state(Conditions(reference_titles=("작품",)))) is None
-    assert tutorial_reference(tutorial_state(tutorial=None)) is None
+def test_preferred_work_used_only_without_clues():
+    assert preferred_reference(preferred_state()) == 42
+    assert preferred_reference(preferred_state(Conditions(work_types=("WEBTOON",)))) == 42  # 유형만은 단서 아님
+    assert preferred_reference(preferred_state(Conditions(keywords=("회귀",)))) is None
+    assert preferred_reference(preferred_state(Conditions(genres=("ROFAN",)))) is None
+    assert preferred_reference(preferred_state(Conditions(reference_titles=("작품",)))) is None
+    assert preferred_reference(preferred_state(preferred=None)) is None

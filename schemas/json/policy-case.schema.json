@@ -165,7 +165,7 @@
           "title": "Excludedworkids",
           "type": "array"
         },
-        "tutorialWorkId": {
+        "preferredWorkId": {
           "anyOf": [
             {
               "type": "integer"
@@ -176,7 +176,7 @@
           ],
           "default": null,
           "description": "튜토리얼에서 고른 서재 작품 (\"어떤 작품과 비슷한 작품을 찾고 있나요?\"). 질문에 단서가 없을 때 비슷한 작품을 찾는 기준. 안 골랐으면 null",
-          "title": "Tutorialworkid"
+          "title": "Preferredworkid"
         }
       },
       "required": [

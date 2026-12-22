@@ -37,18 +37,18 @@ def test_search_not_ready_raises():
         asyncio.run(find_candidates(make_state(), NotReadyCandidateFinder()))
 
 
-def test_tutorial_work_becomes_reference_when_no_clues():
+def test_preferred_work_becomes_reference_when_no_clues():
     seen = {}
 
     class Spy(OneFinder):
         async def find(self, state):
-            seen["reference"], seen["tutorial"] = state.reference_work_ids, state.from_tutorial
+            seen["reference"], seen["preferred"] = state.reference_work_ids, state.from_preferred
             return await super().find(state)
 
     request = make_state().request.model_copy(update={"policy": SearchPolicy(
-        adult_default=False, adult_verified=False, tutorial_work_id=42)})
+        adult_default=False, adult_verified=False, preferred_work_id=42)})
     asyncio.run(find_candidates(SearchState(request=request), Spy()))
-    assert seen == {"reference": (42,), "tutorial": True}
+    assert seen == {"reference": (42,), "preferred": True}
 
     asyncio.run(find_candidates(SearchState(request=request, conditions=Conditions(keywords=("회귀",))), Spy()))
-    assert seen == {"reference": (), "tutorial": False}
+    assert seen == {"reference": (), "preferred": False}

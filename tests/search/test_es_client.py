@@ -263,11 +263,11 @@ def test_answer_prompt_has_search_summary():
     assert "[이번 검색 조건] 장르 BL" in text
 
 
-def test_tutorial_work_finds_similar_when_no_clues(finder):
+def test_preferred_work_finds_similar_when_no_clues(finder):
     from serving.search.candidates import find_candidates
 
     s = state(conditions=Conditions())
-    s.request = s.request.model_copy(update={"policy": s.request.policy.model_copy(update={"tutorial_work_id": 1})})
+    s.request = s.request.model_copy(update={"policy": s.request.policy.model_copy(update={"preferred_work_id": 1})})
 
     async def go():
         f = finder()

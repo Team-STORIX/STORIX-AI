@@ -82,7 +82,7 @@ class SearchState:
     # ②③ 검색 결과
     candidates: list[Candidate] = field(default_factory=list)
     # 단서가 없어 튜토리얼에서 고른 작품을 기준 작품으로 썼을 때 (reference_work_ids 에 그 작품)
-    from_tutorial: bool = False
+    from_preferred: bool = False
     # 답변 모델에 넘기는 이번 검색 조건 요약 (사람이 읽는 말). 검색이 채운다
     search_summary: str = ""
     # 모델 호출마다 하나. done 이벤트에 그대로 싣는다
