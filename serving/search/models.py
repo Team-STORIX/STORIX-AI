@@ -13,6 +13,11 @@ class Adult(StrEnum):
     UNSPECIFIED = "UNSPECIFIED"  # 말 안 함 → Spring 이 넘긴 챗봇 설정
 
 
+class Purpose(StrEnum):
+    FIND = "FIND"  # 이미 본 특정 작품을 찾음 (제목이 기억나지 않음). 서재 작품도 결과에 포함
+    RECOMMEND = "RECOMMEND"  # 새로 읽을 작품을 찾음. 서재 작품은 제외
+
+
 @dataclass(frozen=True)
 class Conditions:
     off_topic: bool = False
@@ -20,6 +25,8 @@ class Conditions:
     genres: tuple[str, ...] = ()
     platforms: tuple[str, ...] = ()
     adult: Adult = Adult.UNSPECIFIED
+    # 애매하면 작품 찾기 (정답이 서재에 있어도 빠지지 않게). 조건 추출이 실패해도 같다
+    purpose: Purpose = Purpose.FIND
     # 소재 · 분위기. 거르지 않고 검색 점수만 올린다
     keywords: tuple[str, ...] = ()
     # 사용자가 빼 달라고 한 소재 · 분위기. 검색어에 넣지 않는다 (BM25 · 임베딩은 부정을 못 다룸)

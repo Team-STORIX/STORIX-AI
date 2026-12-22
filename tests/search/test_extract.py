@@ -36,7 +36,7 @@ CONTEXT = ChatContext(
 
 
 def output(**overrides) -> dict:
-    base = {"off_topic": False, "work_types": [], "genres": [], "platforms": [], "adult": "UNSPECIFIED",
+    base = {"off_topic": False, "work_types": [], "genres": [], "platforms": [], "adult": "UNSPECIFIED", "purpose": "FIND",
             "keywords": [], "exclude_keywords": [], "reference_work_ids": [], "exclude_work_ids": [],
             "refers_to_shown": False,
             "target_titles": [], "reference_titles": []}
@@ -347,3 +347,8 @@ def test_failure_log_level_by_error(error, stage, level, text, caplog):
         _log_failure(error, stage=stage)
     record = caplog.records[-1]
     assert record.levelno == level and record.getMessage().startswith(text) and record.exc_info
+
+
+@pytest.mark.parametrize(("value", "expected"), [("FIND", "FIND"), ("RECOMMEND", "RECOMMEND"), ("WHAT", "FIND")])
+def test_purpose_parsed_and_defaults_to_find(value, expected):
+    assert parse_conditions(output(purpose=value), CATALOG, set()).purpose.value == expected

@@ -3,8 +3,8 @@
 import pytest
 
 from schemas.search import ChatContext, SearchPolicy, SearchStreamRequest
-from serving.search.models import Adult, Conditions, SearchState
-from serving.search.policy import adult_blocked, excluded_ids, include_adult, only_adult_asked, work_types
+from serving.search.models import Adult, Conditions, Purpose, SearchState
+from serving.search.policy import AdultBlock, adult_request_blocked, excluded_ids, include_adult, work_types
 
 
 def state(conditions=Conditions(), policy_types=(), library=(), shown=(), target=(), reference=()) -> SearchState:
@@ -26,26 +26,27 @@ def adult_state(setting: bool, verified: bool, stated: bool | None, **conditions
 
 
 @pytest.mark.parametrize(
-    ("setting", "stated", "expected"),
-    [(False, None, False), (True, None, True), (False, True, True), (True, False, False)],
+    ("verified", "setting", "stated", "expected"),
+    [
+        (True, True, None, True), (True, True, True, True), (True, True, False, False),  # 켬: "19금 빼고" 만 뺀다
+        (True, False, None, False), (True, False, True, False),  # 꺼짐: 질문이 설정을 넘지 않는다
+        (False, True, None, False), (False, True, True, False), (False, False, True, False),  # 인증 전: 항상 뺀다
+    ],
 )
-def test_verified_user_question_wins_over_setting(setting, stated, expected):
-    assert include_adult(adult_state(setting, True, stated)) is expected
+def test_adult_only_when_verified_and_setting_on(verified, setting, stated, expected):
+    assert include_adult(adult_state(setting, verified, stated)) is expected
 
 
-@pytest.mark.parametrize(("setting", "stated"), [(False, None), (True, None), (False, True), (True, True), (True, False)])
-def test_unverified_user_never_gets_adult(setting, stated):
-    state = adult_state(setting, False, stated)
-    assert include_adult(state) is False
-    assert adult_blocked(state) is (stated is True)
-
-
-def test_only_adult_asked_when_no_other_clue():
-    assert only_adult_asked(adult_state(False, False, True)) is True
-    assert only_adult_asked(adult_state(False, False, True, work_types=("WEBTOON",))) is True  # 유형만은 단서 아님
-    assert only_adult_asked(adult_state(False, False, True, keywords=("피폐",))) is False
-    assert only_adult_asked(adult_state(False, False, True, genres=("BL",))) is False
-    assert only_adult_asked(adult_state(False, True, True)) is False  # 인증됐으면 막히지 않음
+@pytest.mark.parametrize(
+    ("verified", "setting", "stated", "expected"),
+    [
+        (False, False, True, AdultBlock.NOT_VERIFIED), (False, True, True, AdultBlock.NOT_VERIFIED),
+        (True, False, True, AdultBlock.SETTING_OFF), (True, True, True, None),
+        (False, False, None, None), (True, False, False, None),  # 19금을 직접 달라고 하지 않으면 안내 없음
+    ],
+)
+def test_adult_request_blocked_reason(verified, setting, stated, expected):
+    assert adult_request_blocked(adult_state(setting, verified, stated, keywords=("로판",))) is expected
 
 
 def test_work_types_question_overrides_setting():
@@ -55,9 +56,16 @@ def test_work_types_question_overrides_setting():
 
 
 def test_excluded_ids_library_shown_reference_but_keep_target():
-    s = state(Conditions(exclude_work_ids=(5,)), library=(1, 2), shown=(3, 4, 5, 9), target=(4,), reference=(9, 3))
+    s = state(Conditions(exclude_work_ids=(5,), purpose=Purpose.RECOMMEND), library=(1, 2), shown=(3, 4, 5, 9),
+              target=(4,), reference=(9, 3))
     assert excluded_ids(s) == [1, 2, 5, 3, 9]
 
 
-def test_library_wins_over_target():
-    assert 1 in excluded_ids(state(library=(1,), target=(1,)))
+def test_library_wins_over_target_when_recommending():
+    assert 1 in excluded_ids(state(Conditions(purpose=Purpose.RECOMMEND), library=(1,), target=(1,)))
+
+
+def test_library_kept_when_finding_a_work():
+    # 작품 찾기는 이미 본 작품을 찾는 경우가 많아 서재 작품도 결과에 둔다 (기본값 = 애매할 때도 찾기)
+    assert excluded_ids(state(Conditions(purpose=Purpose.FIND), library=(1, 2))) == []
+    assert excluded_ids(state(library=(1, 2))) == []

@@ -9,7 +9,7 @@ from indexing.es_index import create_index, index_body
 from schemas.index import IndexWork
 from schemas.search import ChatContext, SearchPolicy, SearchStreamRequest
 from serving.search.filters import build_filters
-from serving.search.models import Adult, Conditions, SearchState
+from serving.search.models import Adult, Conditions, Purpose, SearchState
 
 PROPERTIES = index_body()["mappings"]["properties"]
 
@@ -47,9 +47,9 @@ def test_fields_exist_in_mapping():
 
 @pytest.mark.parametrize(("stated", "default", "filtered"), [
     (Adult.UNSPECIFIED, False, True), (Adult.UNSPECIFIED, True, False),
-    (Adult.INCLUDE, False, False), (Adult.EXCLUDE, True, True),
+    (Adult.INCLUDE, False, True), (Adult.INCLUDE, True, False), (Adult.EXCLUDE, True, True),
 ])
-def test_adult_filter_for_verified_user_follows_question_then_setting(stated, default, filtered):
+def test_adult_filter_for_verified_user_follows_setting_and_exclude_request(stated, default, filtered):
     filters = build_filters(state(Conditions(adult=stated), adult_default=default)).filter
     assert ({"term": {"adult": False}} in filters) is filtered
 
@@ -78,7 +78,7 @@ def test_exclude_keywords_go_to_must_not_tags():
 
 
 def test_bool_query_merges_clauses():
-    query = build_filters(state(library=(7,))).bool_query(must={"match_all": {}}, should=[])
+    query = build_filters(state(Conditions(purpose=Purpose.RECOMMEND), library=(7,))).bool_query(must={"match_all": {}}, should=[])
     assert query["bool"]["must"] == {"match_all": {}}
     assert "should" not in query["bool"]
     assert query["bool"]["must_not"] == [{"ids": {"values": ["7"]}}]
@@ -118,7 +118,7 @@ def hits(es, s: SearchState) -> set[int]:
 def test_es_filters(es):
     assert hits(es, state()) == {1, 2, 4}  # 19금 빠짐
     assert hits(es, state(adult_default=True)) == {1, 2, 3, 4}
-    assert hits(es, state(Conditions(work_types=("WEBNOVEL",), adult=Adult.INCLUDE))) == {3}
+    assert hits(es, state(Conditions(work_types=("WEBNOVEL",), adult=Adult.INCLUDE), adult_default=True)) == {3}
     assert hits(es, state(Conditions(genres=("G1",), platforms=("P1",)))) == {1, 4}
     assert hits(es, state(Conditions(exclude_keywords=("피폐",)))) == {1, 4}
-    assert hits(es, state(library=(1,), shown=(4,))) == {2}
+    assert hits(es, state(Conditions(purpose=Purpose.RECOMMEND), library=(1,), shown=(4,))) == {2}

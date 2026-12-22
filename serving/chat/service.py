@@ -25,8 +25,8 @@ from serving.answer.models import AnswerDone, TextDelta
 from serving.answer.ports import Answerer
 from serving.answer.service import to_recommended
 from serving.chat.fixed_text import (
-    ADULT_NOTICE_TEXT,
-    ADULT_ONLY_TEXT,
+    ADULT_REQUIRED_TEXT,
+    ADULT_SETTING_OFF_TEXT,
     NO_CANDIDATE_TEXT,
     OFF_TOPIC_TEXT,
     WORK_NOT_FOUND_TEXT,
@@ -37,7 +37,7 @@ from serving.search.candidates import find_candidates, resolve_titles, work_not_
 from serving.search.exceptions import SearchUnavailable
 from serving.search.extract import extract
 from serving.search.models import SearchState
-from serving.search.policy import adult_blocked, only_adult_asked
+from serving.search.policy import AdultBlock, adult_request_blocked
 from serving.search.ports import CandidateFinder, ConditionExtractor
 
 log = logging.getLogger(__name__)
@@ -84,18 +84,18 @@ async def _steps(state: SearchState, extractor: ConditionExtractor, finder: Cand
             yield event
         return
 
-    if only_adult_asked(state):
-        for event in fixed(ADULT_ONLY_TEXT, ResultStatus.NO_RESULT):
+    # 19금을 직접 달라고 했는데 줄 수 없으면 검색하지 않고 안내만 (정책은 search/policy.py)
+    if block := adult_request_blocked(state):
+        text = ADULT_REQUIRED_TEXT if block is AdultBlock.NOT_VERIFIED else ADULT_SETTING_OFF_TEXT
+        for event in fixed(text, ResultStatus.NO_RESULT):
             yield event
         return
-    # 19금 정책은 search/policy.py. 막혔으면 이후 나가는 글(답변 · 고정 문구) 앞에 안내
-    notice = f"{ADULT_NOTICE_TEXT} " if adult_blocked(state) else ""
 
     try:
         with timed(timings, "resolveTitles"):
             state = await resolve_titles(state, finder)
         if work_not_found(state):
-            for event in fixed(notice + WORK_NOT_FOUND_TEXT, ResultStatus.WORK_NOT_FOUND):
+            for event in fixed(WORK_NOT_FOUND_TEXT, ResultStatus.WORK_NOT_FOUND):
                 yield event
             return
         with timed(timings, "search"):
@@ -106,13 +106,11 @@ async def _steps(state: SearchState, extractor: ConditionExtractor, finder: Cand
 
     candidates = state.candidates
     if not candidates:
-        for event in fixed(notice + NO_CANDIDATE_TEXT, ResultStatus.NO_RESULT):
+        for event in fixed(NO_CANDIDATE_TEXT, ResultStatus.NO_RESULT):
             yield event
         return
 
     yield ProgressEvent(step=ProgressStep.FOUND, message=f"후보 {len(candidates)}개 찾음")
-    if notice:
-        yield TokenEvent(text=notice)
     done: AnswerDone | None = None
     answer_started = time.monotonic()
     try:
