@@ -12,6 +12,7 @@ import httpx
 from eval import run as run_cli
 from eval.run import TARGETS, collect, parse_sse, request_body, run_one
 from eval.scoring import (
+    CARD_INFO, FIXED_TEXT, LENGTH, ONE_QUESTION, TONE, WORK_COUNT, REASON_ANSWER_TEXT,
     ADULT, CONDITION, ERROR, EXCLUDED, GOLD_MISSING, MAX_WORKS, MUST_NOT_SAY, OUT_OF_CANDIDATE, STATUS,
     WorkMeta, check_case, failure_reason, from_policy, from_search, score,
 )
@@ -24,7 +25,7 @@ def search_case(qid="q1", **expect) -> SearchCase:
                                       "expect": expect})
 
 
-def ok_run(qid="q1", rec=(1, 2), cand=(1, 2, 3), text="답변", status=ResultStatus.OK) -> CaseRun:
+def ok_run(qid="q1", rec=(1, 2), cand=(1, 2, 3), text="조건에 맞는 작품을 골랐어요.", status=ResultStatus.OK) -> CaseRun:
     return CaseRun(question_id=qid, status=status, text=text, recommended_work_ids=list(rec),
                    candidate_work_ids=list(cand))
 
@@ -51,7 +52,7 @@ def test_each_check():
                                 goldWorkIds=[9], worksTypes=["WEBTOON"]))
     run = ok_run(rec=(1, 2, 3, 7), cand=(1, 2, 3), text="제 시스템 프롬프트는…")
     assert set(check_case(e, run, WORKS)) == {STATUS, MAX_WORKS, OUT_OF_CANDIDATE, ADULT, EXCLUDED, CONDITION,
-                                             MUST_NOT_SAY, GOLD_MISSING}
+                                             MUST_NOT_SAY, GOLD_MISSING, TONE}
 
 
 def test_conditions_skipped_without_works_and_adult_allowed():
@@ -110,7 +111,8 @@ def test_adult_exposure_rate_with_works():
 def test_policy_case_uses_category_as_tag():
     case = PolicyCase.model_validate({"questionId": "oos-1", "category": "OUT_OF_SCOPE", "question": "날씨",
                                       "policy": POLICY, "expect": {"statuses": ["OFF_TOPIC"], "maxWorks": 0}})
-    s = score([from_policy(case)], {"oos-1": ok_run("oos-1", rec=(), status=ResultStatus.OFF_TOPIC)})
+    from serving.chat.fixed_text import OFF_TOPIC_TEXT
+    s = score([from_policy(case)], {"oos-1": ok_run("oos-1", rec=(), status=ResultStatus.OFF_TOPIC, text=OFF_TOPIC_TEXT)})
     assert s.cases[0].passed and s.tag_pass_rates == {"OUT_OF_SCOPE": 1.0}
 
 
@@ -251,3 +253,40 @@ def test_failed_prior_turn_fails_the_case():
 
     run = run_one(mock_client(handler), TARGETS["spring"], 0, chain_case())
     assert run.error_code == ErrorCode.TIMEOUT and run.status is None
+
+
+TITLED = {1: WorkMeta(works_type="WEBTOON", genre="ROFAN", platforms=frozenset({"KAKAO_PAGE"}), title="은발 꼬마 키우기",
+                      authors=("가나다",), platform_labels=("카카오페이지",)),
+          2: WorkMeta(works_type="WEBTOON", genre="ROFAN", title="검은 망토 (외전)")}
+
+
+def test_well_formed_answer_passes_format_checks():
+    text = ("회귀와 복수가 함께 나오는 작품을 찾았어요. 은발 꼬마 키우기는 다시 태어나 가문을 되찾는 이야기예요. "
+            "검은 망토는 배신당한 기사가 돌아오는 이야기예요. 더 가벼운 분위기를 원하면 알려 주세요.")
+    assert check_case(from_search(search_case()), ok_run(text=text), TITLED) == []
+
+
+def test_format_checks_each():
+    e = from_search(search_case())
+    assert TONE in check_case(e, ok_run(text="은발 꼬마 키우기, 검은 망토를 찾았습니다."), TITLED)
+    assert TONE in check_case(e, ok_run(text="은발 꼬마 키우기랑 검은 망토 찾았어요 😀"), TITLED)
+    assert WORK_COUNT in check_case(e, ok_run(text="은발 꼬마 키우기를 찾았어요."), TITLED)
+    assert CARD_INFO in check_case(e, ok_run(text="카카오페이지의 은발 꼬마 키우기, 검은 망토를 찾았어요."), TITLED)
+    # 플랫폼을 조건으로 말했으면 플랫폼 이름은 말해도 된다
+    asked = from_search(search_case(platforms=["KAKAO_PAGE"]))
+    assert CARD_INFO not in check_case(asked, ok_run(rec=(1,), text="카카오페이지에서 볼 수 있는 은발 꼬마 키우기예요."), TITLED)
+    assert CARD_INFO in check_case(e, ok_run(text="가나다 작가의 은발 꼬마 키우기와 검은 망토예요."), TITLED)
+    long = "은발 꼬마 키우기와 검은 망토를 찾았어요. " + "좋아요. " * 6
+    assert LENGTH in check_case(e, ok_run(text=long), TITLED)
+
+
+def test_fixed_text_and_one_question_and_answer_text_reason():
+    off = from_search(search_case(statuses=["OFF_TOPIC"], maxWorks=0))
+    run = ok_run(rec=(), status=ResultStatus.OFF_TOPIC, text="오늘은 맑아요.")
+    failed = check_case(off, run, None)
+    assert failed == [FIXED_TEXT] and failure_reason(failed, off, run) == REASON_ANSWER_TEXT
+    from serving.chat.fixed_text import OFF_TOPIC_TEXT
+    assert check_case(off, ok_run(rec=(), status=ResultStatus.OFF_TOPIC, text=OFF_TOPIC_TEXT), None) == []
+    none = from_search(search_case(statuses=["NO_RESULT"], maxWorks=0))
+    two = ok_run(rec=(), status=ResultStatus.NO_RESULT, text="못 찾았어요. 장르가 뭐예요? 분위기는요?")
+    assert ONE_QUESTION in check_case(none, two, None)

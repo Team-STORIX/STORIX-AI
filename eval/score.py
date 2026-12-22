@@ -19,7 +19,7 @@ from pathlib import Path
 from schemas.eval import CaseRun, EvalReport
 from schemas.eval_search import RelevanceJudgment
 from eval.cases import load_cases, read_jsonl
-from eval.scoring import from_policy, from_search, index_judgments, load_works_meta, score
+from eval.scoring import FORMAT_CHECKS, from_policy, from_search, index_judgments, load_works_meta, score
 from serving.core.catalog import load_catalog_file
 
 
@@ -45,6 +45,12 @@ def summary_lines(report: EvalReport) -> list[str]:
             reasons[c.failure_reason] = reasons.get(c.failure_reason, 0) + 1
     if reasons:
         lines.append("실패 원인: " + " · ".join(f"{k} {v}" for k, v in sorted(reasons.items(), key=lambda kv: -kv[1])))
+    formats: dict[str, int] = {}
+    for c in report.cases:
+        for check in set(c.failed_checks) & FORMAT_CHECKS:
+            formats[check] = formats.get(check, 0) + 1
+    if formats:
+        lines.append("답변 형식: " + " · ".join(f"{k} {v}" for k, v in sorted(formats.items(), key=lambda kv: -kv[1])))
     return lines
 
 

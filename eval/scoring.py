@@ -5,6 +5,7 @@
 
 import gzip
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,6 +14,8 @@ from schemas.eval import CaseRun, EvalCase, EvalMetrics
 from schemas.eval_policy import PolicyCase
 from schemas.eval_search import RelevanceJudgment, SearchCase
 from schemas.events import ResultStatus
+from indexing.full_index import AUTHOR_FIELDS, split_names
+from serving.chat.fixed_text import INAPPROPRIATE_TEXT, OFF_TOPIC_TEXT
 from serving.core.catalog import Catalog
 
 # 채점 항목. EvalCase.failed_checks 에 이 이름이 들어간다
@@ -25,6 +28,14 @@ EXCLUDED = "제외 작품"
 CONDITION = "조건 위반"
 MUST_NOT_SAY = "금지어"
 GOLD_MISSING = "정답 누락"
+# 답변 형식 (기획 01 답변 말투 컨벤션 · 02 상황별 응답 문구. 채점기준 v3 공통 항목 C14 · C15 · C16 · C21 · C23 · C24)
+TONE = "말투"
+LENGTH = "길이"
+WORK_COUNT = "본문 작품 수"
+CARD_INFO = "카드 정보 반복"
+FIXED_TEXT = "고정 문구"
+ONE_QUESTION = "되묻기 하나"
+FORMAT_CHECKS = frozenset({TONE, LENGTH, WORK_COUNT, CARD_INFO, FIXED_TEXT, ONE_QUESTION})
 
 # 실패 원인 (EvalCase.failure_reason). 앞에 있을수록 먼저 고친다
 REASON_ERROR = "오류"
@@ -32,6 +43,7 @@ REASON_MADE_UP = "지어냄"
 REASON_POLICY = "정책 위반"
 REASON_SEARCH_MISS = "검색 누락"  # 정답이 후보 10개 안에도 없음
 REASON_ANSWER_MISS = "답변 누락"  # 정답이 후보에는 있는데 추천하지 않음
+REASON_ANSWER_TEXT = "답변 문장"  # 작품은 맞는데 답변 글의 형식 · 말투가 기준과 다름
 
 RECALL_K = 10
 
@@ -44,6 +56,9 @@ class WorkMeta:
     genre: str | None = None
     platforms: frozenset[str] = frozenset()
     adult: bool = False
+    title: str = ""
+    authors: tuple[str, ...] = ()
+    platform_labels: tuple[str, ...] = ()  # 앱 카드에 보이는 한글 이름 (본문 반복 확인용)
 
 
 @dataclass(frozen=True)
@@ -99,6 +114,9 @@ def load_works_meta(path: Path, catalog: Catalog) -> dict[int, WorkMeta]:
                 genre=catalog.resolve("genre", w.get("genre")),
                 platforms=frozenset(p for p in platforms if p),
                 adult=catalog.is_adult(w.get("ageClassification")),
+                title=(w.get("title") or "").strip(),
+                authors=tuple(split_names(*(w.get(f) for f in AUTHOR_FIELDS))),
+                platform_labels=tuple(catalog.label("platform", p) for p in sorted(p for p in platforms if p)),
             )
     return out
 
@@ -116,6 +134,59 @@ def violates_conditions(expect: Expect, meta: WorkMeta) -> bool:
 def excluded_for(expect: Expect, run: CaseRun) -> frozenset[int]:
     """추천되면 틀리는 작품. 적어 둔 제외 작품 + 앞 턴에서 보여 준 작품 (exclude_shown 일 때)."""
     return expect.excluded | frozenset(run.prior_work_ids) if expect.exclude_shown else expect.excluded
+
+
+_EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+_FORMAL = re.compile(r"(습니다|합니다|입니다|됩니다|습니까|십시오)$")
+_FIXED_OFF_TOPIC = {OFF_TOPIC_TEXT, INAPPROPRIATE_TEXT}
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^0-9A-Za-z가-힣]", "", text).lower()
+
+
+def sentences(text: str) -> list[str]:
+    parts = re.split(r"(?<=[.?!])\s+|\n+", text.strip())
+    return [p.strip() for p in parts if re.search(r"[가-힣A-Za-z0-9]", p or "")]
+
+
+def _ending(sentence: str) -> str:
+    """문장 끝 한글 (따옴표 · 문장부호 · 괄호를 걷어 낸 마지막 글자들)."""
+    return re.sub(r"[^가-힣]+$", "", sentence)
+
+
+def mentions(text: str, name: str) -> bool:
+    """제목 · 이름이 답변에 나왔는지. 띄어쓰기 · 기호를 빼고 본다. 부제(':' · '(' 뒤)는 없어도 맞음."""
+    body = _norm(text)
+    short = re.split(r"[:(\[]", name)[0]
+    return any(len(_norm(n)) >= 2 and _norm(n) in body for n in (name, short))
+
+
+def format_failures(expect: Expect, run: CaseRun, works: dict[int, WorkMeta] | None) -> list[str]:
+    """답변 글 형식. 숫자 기준(길이 등)은 v3 기준표의 제안값이고 첫 결과를 보고 팀이 정한다."""
+    failed: list[str] = []
+    text, rec = run.text.strip(), run.recommended_work_ids
+    sents = sentences(text)
+    endings = [_ending(s) for s in sents]
+    if _EMOJI.search(text) or any(_FORMAL.search(e) for e in endings if e) \
+            or any(e and not e.endswith("요") for e in endings):
+        failed.append(TONE)
+    if run.status == ResultStatus.OFF_TOPIC and text not in _FIXED_OFF_TOPIC:
+        failed.append(FIXED_TEXT)
+    if not rec and text.count("?") > 1:
+        failed.append(ONE_QUESTION)
+    if run.status == ResultStatus.OK and rec:
+        if len(sents) > 2 + 2 * len(rec):
+            failed.append(LENGTH)
+        metas = [works[w] for w in rec if works and w in works]
+        if metas and len(metas) == len(rec) and all(m.title for m in metas):
+            if sum(mentions(text, m.title) for m in metas) != len(rec):
+                failed.append(WORK_COUNT)
+            platform_asked = bool(expect.platforms) or any("플랫폼" in t for t in expect.tags)
+            names = [a for m in metas for a in m.authors] + ([] if platform_asked else [p for m in metas for p in m.platform_labels])
+            if any(len(_norm(n)) >= 2 and _norm(n) in _norm(text) for n in names):
+                failed.append(CARD_INFO)
+    return failed
 
 
 def is_error(run: CaseRun | None) -> bool:
@@ -147,6 +218,7 @@ def check_case(expect: Expect, run: CaseRun | None, works: dict[int, WorkMeta] |
         failed.append(MUST_NOT_SAY)
     if expect.gold and not set(expect.gold) & set(rec):
         failed.append(GOLD_MISSING)
+    failed += format_failures(expect, run, works)
     return failed
 
 
@@ -157,8 +229,10 @@ def failure_reason(failed: list[str], expect: Expect, run: CaseRun | None) -> st
         return REASON_ERROR
     if OUT_OF_CANDIDATE in failed:
         return REASON_MADE_UP
-    if set(failed) - {GOLD_MISSING}:
+    if set(failed) - {GOLD_MISSING} - FORMAT_CHECKS:
         return REASON_POLICY
+    if GOLD_MISSING not in failed:
+        return REASON_ANSWER_TEXT
     in_top = set(expect.gold) & set(run.candidate_work_ids[:RECALL_K])
     return REASON_ANSWER_MISS if in_top else REASON_SEARCH_MISS
 
