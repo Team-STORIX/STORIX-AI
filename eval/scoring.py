@@ -13,7 +13,7 @@ from schemas.eval import CaseRun, EvalCase, EvalMetrics
 from schemas.eval_policy import PolicyCase
 from schemas.eval_search import RelevanceJudgment, SearchCase
 from schemas.events import ResultStatus
-from serving.catalog import Catalog
+from serving.core.catalog import Catalog
 
 # 채점 항목. EvalCase.failed_checks 에 이 이름이 들어간다
 ERROR = "오류"

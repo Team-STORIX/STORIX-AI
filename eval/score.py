@@ -20,7 +20,7 @@ from schemas.eval import CaseRun, EvalReport
 from schemas.eval_search import RelevanceJudgment
 from eval.cases import load_cases, read_jsonl
 from eval.scoring import from_policy, from_search, index_judgments, load_works_meta, score
-from serving.catalog import load_catalog_file
+from serving.core.catalog import load_catalog_file
 
 
 def file_version(path: Path) -> str:

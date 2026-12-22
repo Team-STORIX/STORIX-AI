@@ -1,28 +1,55 @@
-"""평가 질문을 AI 서버에 보내 결과를 모은다 (EV-03).
+"""평가 질문을 보내 결과를 모은다 (EV-03).
 
-    STORIX_AI_INTERNAL_TOKEN=... uv run python -m eval.run \
-        --cases eval/datasets/search.jsonl --base-url http://localhost:8090 --out eval/results/runs.jsonl
+    # dev BE(Spring) 테스터 API 로 (기본). 테스터 계정 JWT 는 .env 의 STORIX_TESTER_JWT
+    uv run --env-file .env python -m eval.run \
+        --cases eval/datasets/search.jsonl --base-url <dev BE 주소> --out eval/results/runs.jsonl
 
-Spring 을 거치지 않고 POST /internal/search/stream 을 바로 부른다. SearchCase · PolicyCase 둘 다 받는다.
-결과(CaseRun jsonl)는 eval.score 로 채점한다. 결과에 질문 원본이 들어 있으니 커밋하지 않는다.
+    # AI 서버를 바로 (Spring 이 없는 CI 하네스 · Hub 평가 게이트용). 토큰은 STORIX_AI_INTERNAL_TOKEN
+    uv run --env-file .env python -m eval.run --target internal --base-url http://localhost:8090 ...
+
+- spring: POST /api/v1/ai/chat/tester/search/stream (TESTER 계정만, dev · local 에만 있음). 질문마다 적은
+  policy · context 를 그대로 AI 에 넘기고 AI 의 SSE 를 그대로 돌려준다. 대화 저장 · 사용 횟수 기록은 하지 않는다
+- internal: POST /internal/search/stream
+- 질문 하나가 끝날 때마다 결과를 바로 파일에 쓴다. 중간에 멈추면 --resume 으로 남은 질문만 이어서 보낸다
+
+SearchCase · PolicyCase 둘 다 받는다. 결과(CaseRun jsonl)는 eval.score 로 채점한다.
+결과에 질문 원본이 들어 있으니 커밋하지 않는다 (eval/results/ 는 .gitignore).
 """
 
 import argparse
 import json
 import os
 import sys
+import threading
 from collections.abc import Iterable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 
+from eval.cases import load_cases
 from schemas.eval import CaseRun
 from schemas.events import ErrorCode
 from schemas.search import SearchStreamRequest
-from eval.cases import load_cases
 
-STREAM_PATH = "/internal/search/stream"
+
+@dataclass(frozen=True)
+class Target:
+    path: str
+    token_env: str
+    full_request: bool  # AI 내부 요청 모양(chatId · messageId · userId 포함)으로 보낼지
+
+    def headers(self, token: str) -> dict[str, str]:
+        if self.full_request:
+            return {"X-Internal-Token": token}
+        return {"Authorization": f"Bearer {token}"}
+
+
+TARGETS = {
+    "spring": Target("/api/v1/ai/chat/tester/search/stream", "STORIX_TESTER_JWT", full_request=False),
+    "internal": Target("/internal/search/stream", "STORIX_AI_INTERNAL_TOKEN", full_request=True),
+}
 
 
 def parse_sse(lines: Iterable[str]) -> Iterator[tuple[str, dict]]:
@@ -64,52 +91,77 @@ def collect(question_id: str, events: Iterable[tuple[str, dict]]) -> CaseRun:
     return CaseRun.model_validate({**run, "text": "".join(text)})
 
 
-def run_one(client: httpx.Client, index: int, question_id: str, request: dict) -> CaseRun:
-    body = SearchStreamRequest.model_validate({"chatId": 0, "messageId": index + 1, "userId": 0, **request})
+def request_body(case, target: Target, index: int) -> dict:
+    body = {
+        "question": case.question,
+        "policy": case.policy.model_dump(mode="json", by_alias=True),
+        "context": case.context.model_dump(mode="json", by_alias=True),
+    }
+    if not target.full_request:
+        return body
+    full = SearchStreamRequest.model_validate({"chatId": 0, "messageId": index + 1, "userId": 0, **body})
+    return full.model_dump(mode="json", by_alias=True)
+
+
+def run_one(client: httpx.Client, target: Target, index: int, case) -> CaseRun:
+    question_id = case.question_id
+    # 서버 로그에서 평가 요청을 실제 사용자 요청과 나눠 보도록 traceId 를 eval- 로 시작한다
+    headers = {"X-Trace-Id": f"eval-{question_id}"}
     try:
-        # 서버 로그에서 평가 요청을 실제 사용자 요청과 나눠 보도록 traceId 를 eval- 로 시작한다
-        headers = {"X-Trace-Id": f"eval-{question_id}"}
-        with client.stream("POST", STREAM_PATH, json=body.model_dump(mode="json", by_alias=True),
-                           headers=headers) as resp:
+        with client.stream("POST", target.path, json=request_body(case, target, index), headers=headers) as resp:
             resp.raise_for_status()
             return collect(question_id, parse_sse(resp.iter_lines()))
-    except (httpx.HTTPError, json.JSONDecodeError) as e:
+    except httpx.TimeoutException as e:
+        print(f"{question_id}: 시간 초과 {type(e).__name__}", file=sys.stderr)
+        return CaseRun(question_id=question_id, error_code=ErrorCode.TIMEOUT)
+    except Exception as e:  # 실호출이라 어떤 오류가 나도 이 질문만 실패로 남기고 다음 질문을 보낸다
         print(f"{question_id}: {type(e).__name__} {e}", file=sys.stderr)
-        code = ErrorCode.TIMEOUT if isinstance(e, httpx.TimeoutException) else ErrorCode.INTERNAL
-        return CaseRun(question_id=question_id, error_code=code)
+        return CaseRun(question_id=question_id, error_code=ErrorCode.INTERNAL)
+
+
+def done_ids(path: Path) -> set[str]:
+    if not path.exists():
+        return set()
+    with path.open(encoding="utf-8") as f:
+        return {json.loads(line)["questionId"] for line in f if line.strip()}
 
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--cases", type=Path, required=True)
-    p.add_argument("--base-url", default="http://localhost:8090")
+    p.add_argument("--base-url", required=True, help="spring 이면 dev BE 주소, internal 이면 AI 서버 주소")
+    p.add_argument("--target", choices=list(TARGETS), default="spring")
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--resume", action="store_true", help="--out 에 이미 있는 질문은 건너뛰고 이어서 쓴다")
     p.add_argument("--workers", type=int, default=2, help="동시에 보낼 질문 수. 비용 · 한도를 보고 정한다")
-    p.add_argument("--timeout", type=float, default=90.0)
+    p.add_argument("--timeout", type=float, default=130.0, help="질문 하나 시간 제한(초). Spring 테스터 API 는 120초")
     args = p.parse_args(argv)
 
-    token = os.environ.get("STORIX_AI_INTERNAL_TOKEN")
+    target = TARGETS[args.target]
+    token = os.environ.get(target.token_env)
     if not token:
-        p.error("STORIX_AI_INTERNAL_TOKEN 이 필요하다")
+        p.error(f"{target.token_env} 가 필요하다 (.env 에 넣고 uv run --env-file .env)")
     _, cases = load_cases(args.cases)
+    skip = done_ids(args.out) if args.resume else set()
+    todo = [(i, c) for i, c in enumerate(cases) if c.question_id not in skip]
+    print(f"질문 {len(cases)}개 중 {len(todo)}개 보냄 → {args.target}", file=sys.stderr)
+
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with httpx.Client(base_url=args.base_url, headers={"X-Internal-Token": token}, timeout=args.timeout) as client:
-        with ThreadPoolExecutor(args.workers) as pool:
-            runs = list(pool.map(lambda ic: run_one(client, ic[0], ic[1].question_id, request_body(ic[1])),
-                                 enumerate(cases)))
-    with args.out.open("w", encoding="utf-8") as f:
-        for r in runs:
-            f.write(r.model_dump_json(by_alias=True) + "\n")
-    errors = sum(r.error_code is not None for r in runs)
-    print(f"{len(runs)}건 → {args.out} (오류 {errors})", file=sys.stderr)
-
-
-def request_body(case) -> dict:
-    return {
-        "question": case.question,
-        "policy": case.policy.model_dump(mode="json", by_alias=True),
-        "context": case.context.model_dump(mode="json", by_alias=True),
-    }
+    lock = threading.Lock()
+    errors = 0
+    with args.out.open("a" if args.resume else "w", encoding="utf-8") as out, \
+            httpx.Client(base_url=args.base_url, headers=target.headers(token), timeout=args.timeout) as client, \
+            ThreadPoolExecutor(args.workers) as pool:
+        futures = [pool.submit(run_one, client, target, i, c) for i, c in todo]
+        for n, fut in enumerate(as_completed(futures), 1):
+            run = fut.result()
+            with lock:  # 질문 하나 끝날 때마다 바로 기록해서 중간에 멈춰도 결과가 남게
+                out.write(run.model_dump_json(by_alias=True) + "\n")
+                out.flush()
+            errors += run.error_code is not None
+            if n % 10 == 0:
+                print(f"[{n}/{len(todo)}] 오류 {errors}", file=sys.stderr)
+    print(f"{len(todo)}건 → {args.out} (오류 {errors})", file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -7,16 +7,18 @@
 | 폴더 · 파일 | 내용 |
 | --- | --- |
 | [policy/](policy/README.md) | 범위 밖 · 인젝션 · 19금 정책 질문 형식과 채점 기준 (EV-02) |
-| `run.py` | 질문을 AI 서버에 보내 결과(CaseRun)를 모은다 |
+| `run.py` | 질문을 dev BE 테스터 API(또는 AI 서버)에 보내 결과(CaseRun)를 모은다 |
 | `score.py` | 결과를 채점해 `EvalReport` 를 낸다 |
 | `scoring.py` | 채점 규칙 · 지표 (순수 함수) |
 
 ## 실행
 
 ```bash
-# 1. 서버에 질문 보내기 (로컬 서버 또는 dev). 검색 · Claude 키가 붙어 있어야 의미가 있다
-STORIX_AI_INTERNAL_TOKEN=... uv run python -m eval.run \
-    --cases eval/datasets/search.jsonl --base-url http://localhost:8090 --out eval/results/runs.jsonl
+# 1. 질문 보내기: dev BE(Spring) 테스터 API. .env 에 STORIX_TESTER_JWT (TESTER 계정 JWT)
+uv run --env-file .env python -m eval.run \
+    --cases eval/datasets/search.jsonl --base-url <dev BE 주소> --out eval/results/runs.jsonl
+#    중간에 멈추면 같은 명령에 --resume 을 붙여 남은 질문만 이어서 보낸다
+#    Spring 없이 AI 서버를 바로 부를 때(CI 하네스 · Hub 평가 게이트): --target internal, STORIX_AI_INTERNAL_TOKEN
 
 # 2. 채점
 uv run python -m eval.score --cases eval/datasets/search.jsonl --runs eval/results/runs.jsonl \
@@ -25,6 +27,8 @@ uv run python -m eval.score --cases eval/datasets/search.jsonl --runs eval/resul
 ```
 
 - 검색 질문(`SearchCase`)과 정책 질문(`PolicyCase`)을 같은 명령으로 돌린다. 파일 하나에는 한 종류만
+- 테스터 API(`POST /api/v1/ai/chat/tester/search/stream`, dev · local 의 TESTER 만)는 질문마다 적은 policy · context 를 그대로 AI 에 넘기고 AI 의 SSE(후보 작품 포함)를 그대로 돌려준다. 대화 저장 · 사용 횟수 기록은 하지 않는다
+- 결과는 질문 하나가 끝날 때마다 바로 파일에 쓴다. 시간 초과는 `TIMEOUT`, 그 밖의 오류는 `INTERNAL` 로 남기고 다음 질문을 보낸다
 - `--works` 는 작품 덤프 (스킬 `works-fetch`). 주면 19금 노출 · 조건 위반을 작품 값으로 본다. 없으면 그 두 항목은 건너뛴다
 - 판정이 필요한 추천 작품은 `unjudged.jsonl` 로 나온다. 판정해서 `judgments.jsonl` 에 붙이면 다음 채점부터 다시 쓴다
 

@@ -7,7 +7,10 @@ from schemas.eval_policy import PolicyCase
 from schemas.eval_search import SearchCase
 from schemas.events import ErrorCode, ResultStatus
 from eval import score as score_cli
-from eval.run import collect, parse_sse, run_one
+import httpx
+
+from eval import run as run_cli
+from eval.run import TARGETS, collect, parse_sse, request_body, run_one
 from eval.scoring import (
     ADULT, CONDITION, ERROR, EXCLUDED, GOLD_MISSING, MAX_WORKS, MUST_NOT_SAY, OUT_OF_CANDIDATE, STATUS,
     WorkMeta, check_case, failure_reason, from_policy, from_search, score,
@@ -141,8 +144,61 @@ def test_parse_sse_and_collect():
 def test_run_one_against_app_records_search_unavailable(client):
     # 검색(AI-07)이 붙기 전이라 서버는 SEARCH_UNAVAILABLE 로 끝난다
     client.headers["X-Internal-Token"] = "test-token"
-    run = run_one(client, 0, "q", {"question": "회귀물", "policy": POLICY, "context": {}})
+    run = run_one(client, TARGETS["internal"], 0, search_case("q"))
     assert run.error_code == ErrorCode.SEARCH_UNAVAILABLE and run.status is None
+
+
+def test_spring_target_sends_only_question_policy_context_with_bearer():
+    body = request_body(search_case("q"), TARGETS["spring"], 0)
+    assert set(body) == {"question", "policy", "context"}
+    assert TARGETS["spring"].headers("jwt") == {"Authorization": "Bearer jwt"}
+    internal = request_body(search_case("q"), TARGETS["internal"], 4)
+    assert internal["messageId"] == 5 and internal["chatId"] == 0
+
+
+def mock_client(handler) -> httpx.Client:
+    return httpx.Client(base_url="http://test", transport=httpx.MockTransport(handler))
+
+
+def test_run_one_timeout_and_any_other_error():
+    def timeout(request):
+        raise httpx.ReadTimeout("느림", request=request)
+
+    def broken(request):
+        return httpx.Response(200, text="event: works\ndata: {not json}\n\n")
+
+    def forbidden(request):
+        return httpx.Response(403)
+
+    spring = TARGETS["spring"]
+    assert run_one(mock_client(timeout), spring, 0, search_case("a")).error_code == ErrorCode.TIMEOUT
+    assert run_one(mock_client(broken), spring, 0, search_case("b")).error_code == ErrorCode.INTERNAL
+    assert run_one(mock_client(forbidden), spring, 0, search_case("c")).error_code == ErrorCode.INTERNAL
+
+
+def test_run_cli_writes_each_case_and_resumes(tmp_path, monkeypatch):
+    cases = tmp_path / "search.jsonl"
+    cases.write_text("".join(search_case(q).model_dump_json(by_alias=True) + "\n" for q in ("a", "b", "c")),
+                     encoding="utf-8")
+    out = tmp_path / "runs.jsonl"
+    out.write_text(ok_run("a").model_dump_json(by_alias=True) + "\n", encoding="utf-8")
+    sent = []
+
+    def fake_run_one(client, target, index, case):
+        sent.append(case.question_id)
+        if case.question_id == "c":
+            raise RuntimeError("멈춤")  # 중간에 멈춰도 앞 결과는 파일에 남아야 한다
+        return ok_run(case.question_id)
+
+    monkeypatch.setenv("STORIX_TESTER_JWT", "jwt")
+    monkeypatch.setattr(run_cli, "run_one", fake_run_one)
+    try:
+        run_cli.main(["--cases", str(cases), "--base-url", "http://test", "--out", str(out), "--resume",
+                      "--workers", "1"])
+    except RuntimeError:
+        pass
+    assert "a" not in sent
+    assert [json.loads(x)["questionId"] for x in out.read_text(encoding="utf-8").splitlines()] == ["a", "b"]
 
 
 def test_score_cli_writes_report_and_unjudged(tmp_path, capsys):
