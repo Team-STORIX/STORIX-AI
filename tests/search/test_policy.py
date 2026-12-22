@@ -4,7 +4,14 @@ import pytest
 
 from schemas.search import ChatContext, SearchPolicy, SearchStreamRequest
 from serving.search.models import Adult, Conditions, Purpose, SearchState
-from serving.search.policy import AdultBlock, adult_request_blocked, excluded_ids, include_adult, work_types
+from serving.search.policy import (
+    AdultBlock,
+    adult_request_blocked,
+    excluded_ids,
+    include_adult,
+    preferred_reference,
+    work_types,
+)
 
 
 def state(conditions=Conditions(), policy_types=(), library=(), shown=(), target=(), reference=()) -> SearchState:
@@ -69,3 +76,18 @@ def test_library_kept_when_finding_a_work():
     # 작품 찾기는 이미 본 작품을 찾는 경우가 많아 서재 작품도 결과에 둔다 (기본값 = 애매할 때도 찾기)
     assert excluded_ids(state(Conditions(purpose=Purpose.FIND), library=(1, 2))) == []
     assert excluded_ids(state(library=(1, 2))) == []
+
+
+def preferred_state(conditions=Conditions(), preferred=42) -> SearchState:
+    request = SearchStreamRequest(chat_id=1, message_id=2, user_id=3, question="추천해 줘",
+                                  policy=SearchPolicy(adult_default=False, adult_verified=True, preferred_work_id=preferred))
+    return SearchState(request=request, conditions=conditions)
+
+
+def test_preferred_work_used_only_without_clues():
+    assert preferred_reference(preferred_state()) == 42
+    assert preferred_reference(preferred_state(Conditions(work_types=("WEBTOON",)))) == 42  # 유형만은 단서 아님
+    assert preferred_reference(preferred_state(Conditions(keywords=("회귀",)))) is None
+    assert preferred_reference(preferred_state(Conditions(genres=("ROFAN",)))) is None
+    assert preferred_reference(preferred_state(Conditions(reference_titles=("작품",)))) is None
+    assert preferred_reference(preferred_state(preferred=None)) is None

@@ -4,6 +4,7 @@ import re
 from dataclasses import replace
 
 from serving.search.models import SearchState
+from serving.search.policy import preferred_reference
 from serving.search.ports import CandidateFinder
 
 # "○○ 같은 작품", "○○ 처럼", "○○ 랑 비슷한" 의 ○○. 문장처럼 생긴 제목은 조건 추출이 제목인 줄 모를 수 있다
@@ -50,5 +51,8 @@ def work_not_found(state: SearchState) -> bool:
 
 
 async def find_candidates(state: SearchState, finder: CandidateFinder) -> SearchState:
+    if (work_id := preferred_reference(state)) is not None:
+        state.reference_work_ids = (work_id,)
+        state.from_preferred = True
     state.candidates = await finder.find(state)
     return state

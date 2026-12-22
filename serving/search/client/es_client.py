@@ -78,6 +78,8 @@ class EsCandidateFinder:
             parts.append("빼 달라고 한 것 " + ", ".join(c.exclude_keywords))
         if c.reference_titles:
             parts.append("예로 든 작품 " + ", ".join(c.reference_titles))
+        elif state.from_preferred:
+            parts.append("질문에 단서가 없어 사용자가 튜토리얼에서 고른 작품과 비슷한 작품을 찾음")
         elif state.reference_work_ids:
             parts.append("이전에 보여 준 작품 중 비슷하게 찾을 작품이 있음")
         return " · ".join(parts)
