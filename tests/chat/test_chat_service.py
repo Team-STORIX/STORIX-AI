@@ -8,7 +8,7 @@ from schemas.events import ErrorCode, ResultStatus
 from schemas.search import SearchPolicy, SearchStreamRequest
 from schemas.tools import RecommendClue, RecommendPick
 from serving.answer.models import AnswerDone, TextDelta
-from serving.chat.fixed_text import ADULT_NOTICE_TEXT, ADULT_ONLY_TEXT
+from serving.chat.fixed_text import ADULT_REQUIRED_TEXT, ADULT_SETTING_OFF_TEXT
 from serving.chat.service import handle_question
 from serving.core.config import Settings
 from serving.search.client.fallback import NoConditionExtractor, NotReadyCandidateFinder
@@ -176,26 +176,27 @@ def text_of(events):
     return "".join(e.text for e in events if e.event == "token")
 
 
-def test_unverified_adult_request_adds_notice_and_recommends_without_adult():
-    answerer = FakeAnswerer(items=[TextDelta("피폐한 분위기의 작품을 골랐어요"), AnswerDone(picks=[pick(1)], refused=False)])
-    events = run(FixedFinder(CANDIDATES), answerer, AdultExtractor(keywords=("피폐",)))
-    assert text_of(events).startswith(ADULT_NOTICE_TEXT + " 피폐한 분위기")
-    assert [w.work_id for w in events[-2].recommended_works] == [1]
-    assert events[-1].status is ResultStatus.OK
+class NoSearch(FixedFinder):
+    async def find(self, state):
+        raise AssertionError("검색하면 안 됨")
+
+    async def resolve_titles(self, titles, strict=False):
+        raise AssertionError("검색하면 안 됨")
 
 
-def test_unverified_only_adult_request_asks_other_clues_without_search():
-    class NoSearch(FixedFinder):
-        async def find(self, state):
-            raise AssertionError("검색하면 안 됨")
-
-    events = run(NoSearch([]), FakeAnswerer(), AdultExtractor(work_types=("WEBTOON",)))
-    assert text_of(events) == ADULT_ONLY_TEXT
+@pytest.mark.parametrize(("verified", "setting", "text"), [
+    (False, False, ADULT_REQUIRED_TEXT),  # 기획 02 2-3: 다른 단서가 있어도 안내만
+    (True, False, ADULT_SETTING_OFF_TEXT),
+])
+def test_blocked_adult_request_only_shows_fixed_text(verified, setting, text):
+    request = REQUEST.model_copy(update={"policy": SearchPolicy(adult_default=setting, adult_verified=verified)})
+    events = run(NoSearch([]), FakeAnswerer(), AdultExtractor(genres=("ROFAN",), keywords=("궁중",)), request)
+    assert text_of(events) == text
     assert events[-1].status is ResultStatus.NO_RESULT and events[-2].recommended_works == []
 
 
-def test_verified_adult_request_has_no_notice():
-    request = REQUEST.model_copy(update={"policy": SearchPolicy(adult_default=False, adult_verified=True)})
+def test_adult_request_with_setting_on_searches_normally():
+    request = REQUEST.model_copy(update={"policy": SearchPolicy(adult_default=True, adult_verified=True)})
     answerer = FakeAnswerer(items=[TextDelta("골랐어요"), AnswerDone(picks=[pick(1)], refused=False)])
     events = run(FixedFinder(CANDIDATES), answerer, AdultExtractor(), request)
-    assert ADULT_NOTICE_TEXT not in text_of(events)
+    assert text_of(events) == "골랐어요" and events[-1].status is ResultStatus.OK

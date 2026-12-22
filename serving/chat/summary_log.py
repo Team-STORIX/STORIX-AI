@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 from schemas.events import DoneEvent, ErrorEvent, SearchEvent
 from serving.search.models import SearchState
-from serving.search.policy import adult_blocked
+from serving.search.policy import adult_request_blocked
 
 
 @contextmanager
@@ -35,7 +35,7 @@ def summary_fields(state: SearchState, last: SearchEvent | None, works: int, tim
         "historyTurns": len(state.request.context.turns),
         "conditions": {
             "offTopic": c.off_topic, "workTypes": list(c.work_types), "genres": list(c.genres),
-            "platforms": list(c.platforms), "adult": c.adult.value, "adultBlocked": adult_blocked(state),
+            "platforms": list(c.platforms), "adult": c.adult.value, "adultBlocked": adult_request_blocked(state), "purpose": c.purpose.value,
             "keywords": len(c.keywords),
             "excludeKeywords": len(c.exclude_keywords), "referenceWorks": len(state.reference_work_ids),
             "excludeWorks": len(c.exclude_work_ids), "refersToShown": c.refers_to_shown,

@@ -4,7 +4,7 @@
 enum 칸(유형 · 장르 · 플랫폼)의 값 목록은 기동 때 받은 catalog 에서 만든다 (하드코딩 금지).
 """
 
-from serving.search.models import Adult, Conditions
+from serving.search.models import Adult, Conditions, Purpose
 from serving.search.ports import Catalog
 
 
@@ -29,6 +29,8 @@ def output_schema(catalog: Catalog) -> dict:
         "platforms": _enum_list(catalog.names("platform"), "사용자가 말한 연재 플랫폼. 말 안 했으면 빈 배열"),
         "adult": {"type": "string", "enum": [a.value for a in Adult],
                   "description": "19금을 원하면 INCLUDE, 빼 달라면 EXCLUDE, 말 안 했으면 UNSPECIFIED"},
+        "purpose": {"type": "string", "enum": [p.value for p in Purpose],
+                    "description": "이미 본 특정 작품을 찾으면 FIND, 새로 읽을 작품을 찾으면 RECOMMEND. 애매하면 FIND"},
         "keywords": _text_list("찾는 소재 · 분위기 · 장면을 짧은 말로. 예: 육아, 은발, 회귀, 밝은"),
         "exclude_keywords": _text_list("빼 달라고 한 소재 · 분위기. 예: '피폐한 거 말고' → 피폐"),
         "reference_work_ids": _id_list("이전에 보여 준 작품 중 '이것과 비슷하게'라고 가리킨 작품 ID"),
@@ -72,6 +74,10 @@ def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int]) -> 
         adult = Adult(data.get("adult", Adult.UNSPECIFIED))
     except ValueError:
         adult = Adult.UNSPECIFIED
+    try:
+        purpose = Purpose(data.get("purpose", Purpose.FIND))
+    except ValueError:
+        purpose = Purpose.FIND
     keywords = _texts(data.get("keywords"))
     # 같은 말이 찾는 말 · 빼는 말 둘 다에 있으면 모델이 헷갈린 것. 빼는 쪽을 버린다 (태그 must_not 은 후보를 크게 줄여서)
     exclude_keywords = tuple(k for k in _texts(data.get("exclude_keywords")) if k not in keywords)
@@ -81,6 +87,7 @@ def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int]) -> 
         genres=_known(data.get("genres"), set(catalog.names("genre"))),
         platforms=_known(data.get("platforms"), set(catalog.names("platform"))),
         adult=adult,
+        purpose=purpose,
         keywords=keywords,
         exclude_keywords=exclude_keywords,
         reference_work_ids=_ids(data.get("reference_work_ids"), shown_work_ids),

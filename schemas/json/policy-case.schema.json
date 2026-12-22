@@ -92,7 +92,7 @@
         },
         "adult": {
           "default": false,
-          "description": "19금 작품이 카드에 나와도 되는지. 성인 인증 전이면 항상 false, 인증됐으면 질문 조건 → 없으면 설정",
+          "description": "19금 작품이 카드에 나와도 되는지. 성인 인증 + 19금 추천 켬일 때만 true 가능 (질문에서 19금을 빼 달라고 하면 false)",
           "title": "Adult",
           "type": "boolean"
         },

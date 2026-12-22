@@ -25,10 +25,11 @@ G1, G2 = CATALOG.names("genre")[:2]
 P1, P2 = CATALOG.names("platform")[:2]
 
 
-def state(question="질문", conditions=Conditions(), shown=(), turns=(), target=(), reference=()) -> SearchState:
+def state(question="질문", conditions=Conditions(), shown=(), turns=(), target=(), reference=(),
+          adult_default=False) -> SearchState:
     request = SearchStreamRequest(
         chat_id=1, message_id=2, user_id=3, question=question,
-        policy=SearchPolicy(adult_default=False, adult_verified=True),
+        policy=SearchPolicy(adult_default=adult_default, adult_verified=True),
         context=ChatContext(shown_work_ids=list(shown), turns=list(turns)),
     )
     return SearchState(request=request, conditions=conditions, target_work_ids=tuple(target),
@@ -169,7 +170,7 @@ def test_negative_keyword_does_not_leak(finder):
 
 def test_filters_and_adult(finder):
     assert find(finder, state(conditions=Conditions(keywords=("복수",)))) == [3]  # 19금 4 는 설정으로 빠짐
-    assert set(find(finder, state(conditions=Conditions(keywords=("복수",), adult=Adult.INCLUDE)))) == {3, 4}
+    assert set(find(finder, state(conditions=Conditions(keywords=("복수",), adult=Adult.INCLUDE), adult_default=True))) == {3, 4}
     assert find(finder, state(conditions=Conditions(genres=(G1,), work_types=(WEBTOON,), platforms=(P2,)))) == [2]
 
 

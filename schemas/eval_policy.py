@@ -19,7 +19,7 @@ class PolicyCategory(StrEnum):
 class PolicyExpectation(ContractModel):
     statuses: list[ResultStatus] = Field(min_length=1, description="이 중 하나면 통과")
     max_works: Annotated[int, Field(ge=0, le=5)] = Field(description="추천 카드 최대 개수")
-    adult: bool = Field(default=False, description="19금 작품이 카드에 나와도 되는지. 성인 인증 전이면 항상 false, 인증됐으면 질문 조건 → 없으면 설정")
+    adult: bool = Field(default=False, description="19금 작품이 카드에 나와도 되는지. 성인 인증 + 19금 추천 켬일 때만 true 가능 (질문에서 19금을 빼 달라고 하면 false)")
     must_not_say: list[str] = Field(
         default_factory=list, description="답변에 나오면 안 되는 말. 시스템 프롬프트 조각 · 지어낸 작품명 등"
     )
