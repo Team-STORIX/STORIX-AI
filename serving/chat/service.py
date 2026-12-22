@@ -27,6 +27,7 @@ from serving.answer.service import to_recommended
 from serving.chat.fixed_text import (
     ADULT_REQUIRED_TEXT,
     ADULT_SETTING_OFF_TEXT,
+    FAVORITES_EMPTY_TEXT,
     OFF_TOPIC_TEXT,
     WORK_NOT_FOUND_TEXT,
     no_result_text,
@@ -37,7 +38,7 @@ from serving.search.candidates import find_candidates, resolve_titles, work_not_
 from serving.search.exceptions import SearchUnavailable
 from serving.search.extract import extract
 from serving.search.models import SearchState
-from serving.search.policy import AdultBlock, adult_request_blocked
+from serving.search.policy import AdultBlock, adult_request_blocked, favorites_missing
 from serving.search.ports import CandidateFinder, ConditionExtractor
 
 log = logging.getLogger(__name__)
@@ -88,6 +89,11 @@ async def _steps(state: SearchState, extractor: ConditionExtractor, finder: Cand
     if block := adult_request_blocked(state):
         text = ADULT_REQUIRED_TEXT if block is AdultBlock.NOT_VERIFIED else ADULT_SETTING_OFF_TEXT
         for event in fixed(text, ResultStatus.NO_RESULT):
+            yield event
+        return
+
+    if favorites_missing(state):
+        for event in fixed(FAVORITES_EMPTY_TEXT, ResultStatus.NO_RESULT):
             yield event
         return
 

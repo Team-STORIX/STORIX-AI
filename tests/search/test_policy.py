@@ -8,6 +8,8 @@ from serving.search.policy import (
     AdultBlock,
     adult_request_blocked,
     excluded_ids,
+    favorite_reference,
+    favorites_missing,
     include_adult,
     preferred_reference,
     work_types,
@@ -91,3 +93,21 @@ def test_preferred_work_used_only_without_clues():
     assert preferred_reference(preferred_state(Conditions(genres=("ROFAN",)))) is None
     assert preferred_reference(preferred_state(Conditions(reference_titles=("작품",)))) is None
     assert preferred_reference(preferred_state(preferred=None)) is None
+
+
+def favorites_state(conditions=Conditions(refers_to_favorites=True), favorites=(9, 8, 7, 6, 5, 4)) -> SearchState:
+    request = SearchStreamRequest(chat_id=1, message_id=2, user_id=3, question="내 관심 작품이랑 비슷한 거",
+                                  policy=SearchPolicy(adult_default=False, adult_verified=True,
+                                                      favorite_work_ids=list(favorites), preferred_work_id=42))
+    return SearchState(request=request, conditions=conditions)
+
+
+def test_favorite_reference_uses_recent_five():
+    assert favorite_reference(favorites_state()) == (9, 8, 7, 6, 5)
+    assert favorite_reference(favorites_state(Conditions())) == ()  # 관심 작품을 말하지 않으면 안 씀
+    assert favorites_missing(favorites_state(favorites=())) is True
+    assert favorites_missing(favorites_state()) is False
+
+
+def test_favorites_request_is_a_clue_so_preferred_is_not_used():
+    assert preferred_reference(favorites_state()) is None

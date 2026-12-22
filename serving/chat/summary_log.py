@@ -39,6 +39,7 @@ def summary_fields(state: SearchState, last: SearchEvent | None, works: int, tim
             "keywords": len(c.keywords),
             "excludeKeywords": len(c.exclude_keywords), "referenceWorks": len(state.reference_work_ids),
             "excludeWorks": len(c.exclude_work_ids), "refersToShown": c.refers_to_shown,
+            "refersToFavorites": c.refers_to_favorites, "favorites": len(state.request.policy.favorite_work_ids),
             "targetTitles": len(c.target_titles), "targetFound": len(state.target_work_ids),
         },
         "candidates": len(state.candidates),

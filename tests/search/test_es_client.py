@@ -278,3 +278,20 @@ def test_preferred_work_finds_similar_when_no_clues(finder):
 
     ids = asyncio.run(go())
     assert 1 not in ids and ids[0] == 5  # test_reference_work_finds_similar_not_itself 와 같은 기준
+
+
+def test_favorite_works_find_similar_and_exclude_themselves(finder):
+    from serving.search.candidates import find_candidates
+
+    s = state(conditions=Conditions(refers_to_favorites=True))
+    s.request = s.request.model_copy(update={"policy": s.request.policy.model_copy(update={"favorite_work_ids": [1]})})
+
+    async def go():
+        f = finder()
+        try:
+            return [c.work_id for c in (await find_candidates(s, f)).candidates]
+        finally:
+            await f._es.close()
+
+    ids = asyncio.run(go())
+    assert 1 not in ids and ids[0] == 5

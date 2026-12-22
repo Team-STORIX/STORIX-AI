@@ -36,6 +36,8 @@ class Conditions:
     exclude_work_ids: tuple[int, ...] = ()
     # 이전에 보여 준 작품을 가리키는데 어느 것인지 말로만 묘사함 ("그 육아물"). 검색이 보여 준 작품 안에서 keywords 로 먼저 찾는다
     refers_to_shown: bool = False
+    # "내 관심 작품이랑 비슷한" 처럼 관심 작품을 기준으로 삼음. 관심 작품 ID 는 Spring 이 policy 로 넘긴다
+    refers_to_favorites: bool = False
     # 질문에 직접 나온 제목. target = 그 작품 자체를 찾음, reference = "○○ 같은"
     target_titles: tuple[str, ...] = ()
     reference_titles: tuple[str, ...] = ()
@@ -83,6 +85,8 @@ class SearchState:
     candidates: list[Candidate] = field(default_factory=list)
     # 단서가 없어 튜토리얼에서 고른 작품을 기준 작품으로 썼을 때 (reference_work_ids 에 그 작품)
     from_preferred: bool = False
+    # 관심 작품을 기준 작품으로 썼을 때 (reference_work_ids 에 관심 작품)
+    from_favorites: bool = False
     # 답변 모델에 넘기는 이번 검색 조건 요약 (사람이 읽는 말). 검색이 채운다
     search_summary: str = ""
     # 모델 호출마다 하나. done 이벤트에 그대로 싣는다
