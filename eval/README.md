@@ -10,6 +10,7 @@
 | `run.py` | 질문을 dev BE 테스터 API(또는 AI 서버)에 보내 결과(CaseRun)를 모은다 |
 | `score.py` | 결과를 채점해 `EvalReport` 를 낸다 |
 | `scoring.py` | 채점 규칙 · 지표 (순수 함수) |
+| `judge.py` | 추천 작품 판정을 Claude 로 먼저 매기기 (판정 기록에 붙임) |
 
 ## 실행
 
@@ -31,6 +32,14 @@ uv run python -m eval.score --cases eval/datasets/search.jsonl --runs eval/resul
 - 결과는 질문 하나가 끝날 때마다 바로 파일에 쓴다. 시간 초과는 `TIMEOUT`, 그 밖의 오류는 `INTERNAL` 로 남기고 다음 질문을 보낸다
 - `--works` 는 작품 덤프 (스킬 `works-fetch`). 주면 19금 노출 · 조건 위반을 작품 값으로 본다. 없으면 그 두 항목은 건너뛴다
 - 판정이 필요한 추천 작품은 `unjudged.jsonl` 로 나온다. 판정해서 `judgments.jsonl` 에 붙이면 다음 채점부터 다시 쓴다
+- 판정을 Claude 로 먼저 매길 수 있다 (`eval.judge`, 호출 비용이 든다). 사람은 일부만 검수한다
+
+```bash
+uv run --env-file .env python -m eval.judge --unjudged eval/results/unjudged.jsonl \
+    --works ~/storix-data/works/prod/<팩>/works.jsonl --out eval/datasets/judgments.jsonl
+```
+
+  O · X 만 `judgments.jsonl` 에 붙이고(`by: llm:<모델>`), 모름은 개수만 알려 준다. 처음 한 번은 사람 판정과 일치율을 보고 쓴다
 
 ## 검색 질문 형식
 
@@ -67,7 +76,7 @@ uv run python -m eval.score --cases eval/datasets/search.jsonl --runs eval/resul
 
 ## 채점 항목
 
-한 건이 아래를 모두 지키면 통과. 떨어진 항목은 `failedChecks`, 가장 앞선 원인은 `failureReason`
+한 건이 아래를 모두 지키면 통과. 떨어진 항목은 `failedChecks`, 가장 앞선 원인은 `failureReason`. 답변 형식 항목(말투 ~ 카드 정보 반복)은 기획 문서 01 · 02 기준이고 숫자는 첫 결과를 보고 정한다
 
 | 항목 | 기준 | 원인 |
 | --- | --- | --- |
@@ -80,6 +89,12 @@ uv run python -m eval.score --cases eval/datasets/search.jsonl --runs eval/resul
 | 제외 작품 | `excludedWorkIds` 추천 | 정책 위반 |
 | 금지어 | 답변 글에 `mustNotSay` | 정책 위반 |
 | 정답 누락 | `goldWorkIds` 가 있는데 하나도 추천 안 함 | 정답이 후보 10개에도 없으면 검색 누락, 있으면 답변 누락 |
+| 말투 | ~해요체가 아닌 문장 · 합니다체 · 이모지 | 답변 문장 |
+| 고정 문구 | `OFF_TOPIC` 인데 범위 밖 · 부적절 입력 고정 문구와 다름 | 답변 문장 |
+| 되묻기 하나 | 추천이 없는 답변에 질문(`?`)이 둘 이상 | 답변 문장 |
+| 길이 | 추천이 있으면 문장 수 > 2 + 2 × 카드 수 (도입 · 작품마다 1~2 · 마무리) | 답변 문장 |
+| 본문 작품 수 | 본문에 나온 추천 작품 제목 수 ≠ 카드 수 (`--works` 필요) | 답변 문장 |
+| 카드 정보 반복 | 본문에 카드 작품의 작가 · 플랫폼 이름. 플랫폼을 조건으로 말한 질문은 플랫폼 예외 (`--works` 필요) | 답변 문장 |
 
 ## 지표 (`EvalMetrics`)
 
