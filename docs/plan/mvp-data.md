@@ -31,6 +31,7 @@ MVP 에서 검색 · 추천에 실제로 쓰는 정보와 아직 안 쓰는 정�
 | 성인 인증 여부 | Spring 판단 | 미성년자는 성인 작품 필터 |
 | 19금 추천 on/off | `ai_chat_settings` | 성인 작품 필터 |
 | 기본 작품 유형 | `ai_chat_settings` | 질문에 유형이 없을 때 대신 사용 |
+| 튜토리얼에서 고른 서재 작품 | `ai_chat_settings` → `policy.tutorialWorkId` | 질문에 단서가 없을 때 비슷한 작품을 찾는 기준 |
 
 ## 3. 대화 쪽 (MySQL `ai_chat_messages`, 질문마다 Spring 이 읽어 전달)
 

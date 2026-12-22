@@ -261,3 +261,20 @@ def test_answer_prompt_has_search_summary():
     from serving.answer.prompt import user_turn
     text = user_turn("q", [], ChatContext(), SearchPolicy(adult_default=False, adult_verified=True), "장르 BL · 찾는 소재 · 분위기 초딩공")
     assert "[이번 검색 조건] 장르 BL" in text
+
+
+def test_tutorial_work_finds_similar_when_no_clues(finder):
+    from serving.search.candidates import find_candidates
+
+    s = state(conditions=Conditions())
+    s.request = s.request.model_copy(update={"policy": s.request.policy.model_copy(update={"tutorial_work_id": 1})})
+
+    async def go():
+        f = finder()
+        try:
+            return [c.work_id for c in (await find_candidates(s, f)).candidates]
+        finally:
+            await f._es.close()
+
+    ids = asyncio.run(go())
+    assert 1 not in ids and ids[0] == 5  # test_reference_work_finds_similar_not_itself 와 같은 기준

@@ -7,6 +7,7 @@
 | --- | --- | --- |
 | 19금 | 성인 인증(`adultVerified`) + 19금 작품 추천 켬(`adultDefault`)일 때만 넣는다. 질문에서 "19금 빼고" 라고 하면 그 질문은 뺀다 | `include_adult` |
 | 19금 직접 요청 | 질문에서 19금을 달라고 했는데 인증 전 · 설정 꺼짐 → 검색 없이 고정 문구(`chat/fixed_text.ADULT_REQUIRED_TEXT` · `ADULT_SETTING_OFF_TEXT`, NO_RESULT). 질문이 설정을 넘지 않는다 | `adult_request_blocked` |
+| 튜토리얼 작품 | 질문에 단서(소재 · 분위기 · 장르 · 플랫폼 · 기준 작품 · 제목)가 없으면 튜토리얼에서 고른 서재 작품(`tutorialWorkId`)을 기준 작품으로 비슷한 작품을 찾는다. 단서가 있으면 질문 우선 | `tutorial_reference` |
 | 작품 유형 | 질문에서 말한 유형 → 없으면 챗봇 설정. "만화" · "소설" 처럼 모호한 말은 유형을 말하지 않은 것으로 (조건 추출) | `work_types` |
 | 장르 · 플랫폼 | 질문 조건만 | (filters.py 가 그대로) |
 | 서재 작품 | Spring 값(`excludedWorkIds`). 작품 추천(`purpose=RECOMMEND`)일 때만 뺀다. 작품 찾기면 이미 본 작품을 찾는 경우가 많아 남긴다. 애매하면 작품 찾기 | `excluded_ids` |
@@ -41,6 +42,14 @@ def adult_request_blocked(state: SearchState) -> AdultBlock | None:
     if not policy.adult_default:
         return AdultBlock.SETTING_OFF
     return None
+
+
+def tutorial_reference(state: SearchState) -> int | None:
+    """질문에 단서가 없으면 튜토리얼에서 고른 작품을 비슷한 작품 찾기의 기준으로. 작품 유형만 말한 건 단서가 아니다 ("웹툰 추천해 줘")."""
+    c = state.conditions
+    clues = (c.keywords or c.genres or c.platforms or c.reference_titles or c.target_titles or c.reference_work_ids
+             or c.refers_to_shown or state.reference_work_ids or state.target_work_ids)
+    return None if clues else state.request.policy.tutorial_work_id
 
 
 def work_types(state: SearchState) -> list[str]:

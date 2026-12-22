@@ -10,7 +10,7 @@ class SearchPolicy(ContractModel):
     """Spring 이 매 질문마다 확인해서 넘기는 정책값. AI 서버는 바꾸지 않는다."""
 
     adult_default: bool = Field(
-        description="챗봇 설정의 19금 추천. 질문 · 대화에 19금 조건이 없을 때만 쓴다. 성인 인증이 풀리면 false"
+        description="챗봇 설정의 19금 작품 추천 켬. 성인 인증 + 켬일 때만 19금을 추천한다. 성인 인증이 풀리면 false"
     )
     adult_verified: bool = Field(
         description="지금 성인 인증 유효. false 면 Spring 이 19금 카드 표지를 가린다. AI 는 표지를 말로 풀지 않는다"
@@ -19,7 +19,11 @@ class SearchPolicy(ContractModel):
         default_factory=list, description="챗봇 설정의 작품 유형. 비어 있으면 상관없음"
     )
     excluded_work_ids: list[int] = Field(
-        default_factory=list, description="서재에 있는 작품. 추천에서 뺀다"
+        default_factory=list, description="서재에 있는 작품. 작품 추천일 때 빼고, 작품 찾기면 남긴다 (AI 가 질문 목적으로 정함)"
+    )
+    tutorial_work_id: int | None = Field(
+        default=None,
+        description="튜토리얼에서 고른 서재 작품 (\"어떤 작품과 비슷한 작품을 찾고 있나요?\"). 질문에 단서가 없을 때 비슷한 작품을 찾는 기준. 안 골랐으면 null",
     )
 
 
