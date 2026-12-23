@@ -5,7 +5,7 @@ ES 에 연결이 안 되거나 인덱스가 없으면 SearchUnavailable → SSE 
 
 import logging
 
-from elasticsearch import AsyncElasticsearch, ConnectionError, ConnectionTimeout, NotFoundError, TransportError
+from elasticsearch import ApiError, AsyncElasticsearch, TransportError
 
 from serving.core.catalog import Catalog
 from serving.core.config import Settings
@@ -15,7 +15,8 @@ from serving.search.models import Candidate, SearchState
 
 log = logging.getLogger(__name__)
 
-ES_ERRORS = (ConnectionError, ConnectionTimeout, NotFoundError, TransportError)
+# ApiError: ES 가 오류로 응답 (401 · 403 권한, 404 별칭 없음, 400 …). TransportError: 연결 실패 · 시간 초과
+ES_ERRORS = (ApiError, TransportError)
 
 
 def es_client(settings: Settings) -> AsyncElasticsearch:
@@ -36,7 +37,8 @@ class EsCandidateFinder:
         try:
             response = await self._es.search(index=ALIAS, **body)
         except ES_ERRORS as e:
-            log.warning("ES 검색 실패: %s", e.__class__.__name__)
+            log.warning("ES 검색 실패: %s", e.__class__.__name__,
+                        extra={"fields": {"esStatus": getattr(e, "status_code", None)}})
             raise SearchUnavailable("ES 검색 실패") from e
         return response["hits"]["hits"]
 

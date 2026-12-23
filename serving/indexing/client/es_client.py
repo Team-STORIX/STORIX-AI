@@ -7,13 +7,7 @@ ES 에 연결이 안 되거나 별칭이 없으면 IndexUnavailable. 별칭 없�
 
 import logging
 
-from elasticsearch import (
-    AsyncElasticsearch,
-    ConnectionError,
-    ConnectionTimeout,
-    NotFoundError,
-    TransportError,
-)
+from elasticsearch import ApiError, AsyncElasticsearch, TransportError
 from elasticsearch.helpers import async_streaming_bulk
 
 from schemas.index import IndexWork
@@ -22,7 +16,8 @@ from serving.search.query import ALIAS
 
 log = logging.getLogger(__name__)
 
-ES_ERRORS = (ConnectionError, ConnectionTimeout, NotFoundError, TransportError)
+# ApiError: ES 가 오류로 응답 (401 · 403 권한, 404 별칭 없음, 400 …). TransportError: 연결 실패 · 시간 초과
+ES_ERRORS = (ApiError, TransportError)
 
 
 class EsWorkIndexer:
@@ -43,7 +38,8 @@ class EsWorkIndexer:
                                                              "status": result.get("status")}})
                     failed.append(int(result["_id"]))
         except ES_ERRORS as e:
-            log.warning("ES 색인 실패: %s", e.__class__.__name__)
+            log.warning("ES 색인 실패: %s", e.__class__.__name__,
+                        extra={"fields": {"esStatus": getattr(e, "status_code", None)}})
             raise IndexUnavailable("ES 색인 실패") from e
         return failed
 
