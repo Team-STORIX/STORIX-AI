@@ -1,4 +1,4 @@
-"""앱 조립. 설정 · 로그를 켜고, 기동 때 구현체(ES · Claude)를 만들어 app.state 에 두고, 라우터를 붙인다."""
+"""앱 조립. 설정 · 로그를 켜고, 기동 때 구현체(ES · Claude)를 만들어 app.state 에 두고, 라우터(대화 · 증분 색인)를 붙인다."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -12,6 +12,9 @@ from serving.core.config import get_settings
 from serving.core.errors import install as install_error_handlers
 from serving.core.logs import setup_logging
 from serving.core.security import require_internal_token
+from serving.indexing.api import router as indexing_router
+from serving.indexing.client.es_client import EsWorkIndexer
+from serving.indexing.client.fallback import NotReadyWorkIndexer
 from serving.search.client.fallback import NotReadyCandidateFinder
 from serving.search.client.claude_extractor import ClaudeConditionExtractor
 from serving.search.client.es_client import EsCandidateFinder, es_client
@@ -24,6 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.extractor = ClaudeConditionExtractor(get_anthropic_client(), get_settings(), app.state.catalog)
     es = es_client(settings) if (settings := get_settings()).es_url else None
     app.state.finder = EsCandidateFinder(es, app.state.catalog, settings) if es else NotReadyCandidateFinder()
+    app.state.indexer = EsWorkIndexer(es) if es else NotReadyWorkIndexer()
     try:
         yield
     finally:
@@ -46,6 +50,7 @@ def create_app() -> FastAPI:
         return {"status": "OK"}
 
     app.include_router(chat_router)
+    app.include_router(indexing_router)
     return app
 
 

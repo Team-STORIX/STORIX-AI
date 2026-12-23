@@ -40,9 +40,9 @@ source_modules = ["schemas"]
 forbidden_modules = ["serving"]
 
 [[tool.importlinter.contracts]]
-name = "도메인 방향: main → chat → answer → search → core (아래는 위를 모른다)"
+name = "도메인 방향: main → chat · indexing → answer → search → core (아래는 위를 모른다. chat 과 indexing 은 서로 모른다)"
 type = "layers"
-layers = ["serving.main", "serving.chat", "serving.answer", "serving.search", "serving.core"]
+layers = ["serving.main", "serving.chat | serving.indexing", "serving.answer", "serving.search", "serving.core"]
 
 [[tool.importlinter.contracts]]
 name = "도메인 안에서 바깥 연결 구현(client)은 도메인 로직이 import 하지 않는다 (주입은 chat.dependencies · main)"
@@ -51,14 +51,16 @@ source_modules = ["serving.search.models", "serving.search.ports", "serving.sear
                   "serving.search.prompt", "serving.search.conditions", "serving.search.extract",
                   "serving.search.candidates", "serving.search.filters", "serving.search.query", "serving.search.policy",
                   "serving.answer.models", "serving.answer.ports", "serving.answer.service",
-                  "serving.answer.prompt", "serving.chat.service", "serving.chat.summary_log"]
-forbidden_modules = ["serving.search.client", "serving.answer.client"]
+                  "serving.answer.prompt", "serving.chat.service", "serving.chat.summary_log",
+                  "serving.indexing.ports", "serving.indexing.exceptions", "serving.indexing.service"]
+forbidden_modules = ["serving.search.client", "serving.answer.client", "serving.indexing.client"]
 
 [[tool.importlinter.contracts]]
 name = "ES · HTTP 연결은 client · core 에서만"
 type = "forbidden"
-source_modules = ["serving.chat", "serving.answer", "serving.search"]
+source_modules = ["serving.chat", "serving.answer", "serving.search", "serving.indexing"]
 forbidden_modules = ["elasticsearch", "httpx"]
-ignore_imports = ["serving.search.client.es_client -> elasticsearch"]
+ignore_imports = ["serving.search.client.es_client -> elasticsearch",
+                  "serving.indexing.client.es_client -> elasticsearch"]
 # BE 카탈로그(core.catalog)가 httpx 를 쓰는 건 간접이라 괜찮다. 직접 import 만 막는다
 allow_indirect_imports = true
