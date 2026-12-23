@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "description": "추천된 작품이 질문에 맞는지 판정한 기록. 한 번 판정하면 다음 평가에서 다시 쓴다.",
+  "properties": {
+    "questionId": {
+      "title": "Questionid",
+      "type": "string"
+    },
+    "workId": {
+      "title": "Workid",
+      "type": "integer"
+    },
+    "relevant": {
+      "title": "Relevant",
+      "type": "boolean"
+    },
+    "by": {
+      "description": "human:<이름> 또는 llm:<모델>",
+      "title": "By",
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    }
+  },
+  "required": [
+    "questionId",
+    "workId",
+    "relevant",
+    "by"
+  ],
+  "title": "RelevanceJudgment",
+  "type": "object"
+}

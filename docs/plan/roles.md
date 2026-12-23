@@ -84,7 +84,7 @@
 | EV-01b | 질문마다 정답 작품 표시 | 0단계 | 이채연 | EV-01a | |
 | EV-01c | 질문 · 정답 검수 (기획 · 작품 잘 아는 사람) | 0단계 | 이채연 | EV-01b | |
 | EV-02 | 범위 밖 · 프롬프트 인젝션 · 19금 처리 질문 세트와 결과 분석 | 0단계 | 이수아 | - | 🟡 [#24](https://github.com/Team-STORIX/STORIX-AI/pull/24) 형식 · 채점 기준, 실제 채점은 검색 붙은 뒤 |
-| EV-03 | Recall@10 · Precision@5 · 후보 밖 비율 · 성인 노출 채점 스크립트. CLI, 결과 JSON | 1단계 | 이채연 | EV-01c | |
+| EV-03 | Recall@10 · Precision@5 · 후보 밖 비율 · 성인 노출 채점 스크립트. CLI, 결과 JSON | 1단계 | 이채연 | EV-01c | ✅ [#71](https://github.com/Team-STORIX/STORIX-AI/pull/71) |
 | EV-04a | 검색 쪽: MVP 출시 기준 측정, v2 비교표 | 1단계 · 2단계 | 이채연 | EV-03 | |
 | EV-04b | 답변 · 정책 쪽: 실패 원인 분류(검색 누락 · 지어냄 · 정책 위반 · 말투)와 개선 우선순위 | 1단계 · 2단계 | 이수아 | EV-03 · EV-02 | |
 | EV-05a | 서버 지표 대시보드: 응답 시간 · 오류율 · 범위 밖 비율 · 토큰 · 비용 | 1단계 | 이수아 | BE-13 | ✅ [BE#464](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/464) |
