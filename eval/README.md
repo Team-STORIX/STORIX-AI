@@ -15,7 +15,7 @@
 ## 실행
 
 ```bash
-# 1. 질문 보내기: dev BE(Spring) 테스터 API. .env 에 STORIX_TESTER_JWT (TESTER 계정 JWT)
+# 1. 질문 보내기: dev BE(Spring) 테스터 API. .env 에 STORIX_TESTER_PENDING_ID (스크립트가 테스터 로그인해 토큰을 받음)
 uv run --env-file .env python -m eval.run \
     --cases eval/datasets/search.jsonl --base-url <dev BE 주소> --out eval/results/runs.jsonl
 #    중간에 멈추면 같은 명령에 --resume 을 붙여 남은 질문만 이어서 보낸다

@@ -8,6 +8,7 @@ from schemas.eval_search import SearchCase
 from schemas.events import ErrorCode, ResultStatus
 from eval import score as score_cli
 import httpx
+import pytest
 
 from eval import run as run_cli
 from eval.run import TARGETS, collect, parse_sse, request_body, run_one
@@ -290,3 +291,37 @@ def test_fixed_text_and_one_question_and_answer_text_reason():
     none = from_search(search_case(statuses=["NO_RESULT"], maxWorks=0))
     two = ok_run(rec=(), status=ResultStatus.NO_RESULT, text="못 찾았어요. 장르가 뭐예요? 분위기는요?")
     assert ONE_QUESTION in check_case(none, two, None)
+
+
+def test_tester_login_adds_token_and_relogins_once_on_401(monkeypatch):
+    logins = []
+
+    def fake_post(url, json, timeout):
+        logins.append((url, json))
+        return httpx.Response(200, json={"result": {"accessToken": f"t{len(logins)}"}},
+                              request=httpx.Request("POST", url))
+
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers["Authorization"])
+        return httpx.Response(401 if request.headers["Authorization"] == "Bearer t1" else 200)
+
+    monkeypatch.setattr(run_cli.httpx, "post", fake_post)
+    auth = run_cli.TesterLogin("http://test/", "pending", timeout=1.0)
+    with httpx.Client(base_url="http://test", auth=auth, transport=httpx.MockTransport(handler)) as client:
+        assert client.get("/x").status_code == 200
+        assert client.get("/y").status_code == 200
+
+    assert seen == ["Bearer t1", "Bearer t2", "Bearer t2"]  # 만료 → 한 번 다시 로그인, 다음 요청은 새 토큰
+    assert logins == [("http://test/api/v1/auth/tester/login", {"pendingId": "pending"})] * 2
+
+
+def test_run_cli_needs_pending_id_or_jwt(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("STORIX_TESTER_JWT", raising=False)
+    monkeypatch.delenv("STORIX_TESTER_PENDING_ID", raising=False)
+    cases = tmp_path / "search.jsonl"
+    cases.write_text(search_case("a").model_dump_json(by_alias=True) + "\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        run_cli.main(["--cases", str(cases), "--base-url", "http://test", "--out", str(tmp_path / "o.jsonl")])
+    assert "STORIX_TESTER_PENDING_ID" in capsys.readouterr().err
