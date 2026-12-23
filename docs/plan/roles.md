@@ -23,7 +23,7 @@
 | BE-07 | 추천 작품 ID 가 후보 안에 있는지, 카드 정보 DB 값으로 채우기 | 1단계 | AI-02 | ✅ [BE#454](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/454) · [BE#460](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/460) |
 | BE-08 | 19금: 설정 + 성인 인증을 매 질문 확인, 서재 작품 ID 전달 | 1단계 | BE-05 | ✅ [BE#454](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/454) · [BE#460](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/460) |
 | BE-09 | AI 서버용 사용자 맥락 내부 API (취향 · 서재 · 관심작품), 서비스 토큰, 외부 차단 | 1단계 | - | ✅ [BE#456](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/456) |
-| BE-10 | 작품 적재 · 수정 · 삭제 때 STORIX-AI 증분 색인 호출 | 1단계 | AI-05 | |
+| BE-10 | 작품 적재 · 수정 · 삭제 때 STORIX-AI 증분 색인 호출 | 1단계 | AI-05 | ✅ [BE#512](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/512) · ES 쓰기 권한 [BE#514](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/514), dev 확인. prod 는 AI 서버가 생기면 켬 |
 | BE-11 | 스트리밍 동안 커넥션 안 잡기, 끝난 뒤 대화 저장 · 실패 처리 | 1단계 | BE-03 | ✅ [BE#454](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/454) |
 | BE-12 | 고정 응답 SSE mock API (앱 선개발용) | 0단계 | AI-02 | ✅ [BE#438](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/438) · [BE#454](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/454) |
 | BE-13 | 응답 시간 · 토큰 · 비용 지표, 사용 횟수 제한 자리 | 1단계 | BE-03 | ✅ [BE#460](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/460) · [BE#464](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/464) |
@@ -47,12 +47,13 @@
 | AI-07a | ② 필터 (19금 · 유형 · 플랫폼 · 서재). 19금은 질문 조건 먼저, 없으면 Spring 이 넘긴 설정값. 서재는 Spring 값만 | 1단계 | 이수아 | AI-04a | ✅ [#49](https://github.com/Team-STORIX/STORIX-AI/pull/49) |
 | AI-07b | ③ 검색 쿼리. 1차: 키워드(BM25) + 필터. 2차: 벡터(kNN) + RRF 로 하이브리드. 결과 `Candidate` 에 ES 의 platforms 채움 | 1단계 | 이수아 | AI-04c | ✅ 1차 [#55](https://github.com/Team-STORIX/STORIX-AI/pull/55), dev 에서 질문 → 추천 확인 |
 | AI-08a | ⑦ Sonnet 스트리밍 호출, 도구 입력 조각 모으기 · 파싱, 끊김 · 타임아웃 처리 | 1단계 | 이수아 | AI-02 | ✅ [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) |
-| AI-08b | ⑦ 5개 고르는 규칙, `recommend_works` 도구 스키마(작품 ID · 추천 이유 · 일치 단서), 답변 품질. 스키마는 같이, 규칙 · 품질은 이채연 | 1단계 | 이채연 · 이수아 | AI-07b · AI-09a | 🟡 [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) 도구 스키마 초안 |
+| AI-08b | ⑦ 5개 고르는 규칙, `recommend_works` 도구 스키마(작품 ID · 추천 이유 · 일치 단서), 답변 품질. 스키마는 같이, 규칙 · 품질은 이채연 | 1단계 | 이채연 · 이수아 | AI-07b · AI-09a | ✅ [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) 도구 스키마, [#64](https://github.com/Team-STORIX/STORIX-AI/pull/64) · [#67](https://github.com/Team-STORIX/STORIX-AI/pull/67) · [#88](https://github.com/Team-STORIX/STORIX-AI/pull/88) 규칙 · 답변 |
+| AI-08c | 기획 문서(AI 작품 검색 도입 01~05)에 추천 정책 맞추기: 19금 · 서재(찾기 · 추천) · 작품 유형 · 관심 작품 · 선호 작품 · 부적절 입력 · 고정 문구 | 1단계 | 이수아 | AI-08b | ✅ [#86](https://github.com/Team-STORIX/STORIX-AI/pull/86) · [#88](https://github.com/Team-STORIX/STORIX-AI/pull/88) · [#90](https://github.com/Team-STORIX/STORIX-AI/pull/90) · [#93](https://github.com/Team-STORIX/STORIX-AI/pull/93) · [#94](https://github.com/Team-STORIX/STORIX-AI/pull/94) · [#96](https://github.com/Team-STORIX/STORIX-AI/pull/96) · [#102](https://github.com/Team-STORIX/STORIX-AI/pull/102) |
 | AI-09a | 프롬프트 `system.md` · `examples.md` · `user_turn.jinja`, ~해요체 | 0단계 | 이채연 | - | ✅ [#75](https://github.com/Team-STORIX/STORIX-AI/pull/75) system.md · user_turn.jinja (예시는 평가와 같이) |
 | AI-09b | 범위 밖 · 결과 없음 · 오류 고정 문구 (기획과 같이) | 0단계 | 이채연 | - | ✅ [#75](https://github.com/Team-STORIX/STORIX-AI/pull/75) |
 | AI-10 | Claude 스트림 → STORIX SSE 변환, heartbeat · 오류 처리 | 1단계 | 이수아 | AI-02 | ✅ [#16](https://github.com/Team-STORIX/STORIX-AI/pull/16) |
 | AI-11a | 최근 25개 대화 · 보여 준 작품 · 사용자 조건 저장과 전달 | 1단계 | 이수아 | BE-01 | ✅ [BE#460](https://github.com/Team-STORIX/STORIX-BE-2.0/pull/460) |
-| AI-11b | 전달받은 맥락을 프롬프트 · 검색 조건에 반영 | 1단계 | 이채연 | AI-11a · AI-08b | |
+| AI-11b | 전달받은 맥락을 프롬프트 · 검색 조건에 반영 | 1단계 | 이채연 | AI-11a · AI-08b | ✅ [#65](https://github.com/Team-STORIX/STORIX-AI/pull/65) · [#66](https://github.com/Team-STORIX/STORIX-AI/pull/66) |
 | AI-12 | ④⑤ 작품 ID 로 후보 묶기, 재순위 + 인기 점수 (인기 데이터는 BE 제공) | 2단계 | 이채연 | EV-04a | |
 | AI-13 | ⑥ 단서 출처 표시, 스포일러 거르기 | 2단계 | 이채연 | AI-15 | |
 | AI-14a | 표지 라벨 설계: 항목 · JSON 형식 · embed_text 규칙 · 품질 기준. 이채연 공동 검토 | 2단계 | 이수아 | - | |
@@ -83,7 +84,7 @@
 | EV-01a | 질문 작성 50~100개, 질문 유형 태그 (장르 · 외형 · 독자 평가 등). 생성형 AI 로 초안 | 0단계 | 이채연 | - | |
 | EV-01b | 질문마다 정답 작품 표시 | 0단계 | 이채연 | EV-01a | |
 | EV-01c | 질문 · 정답 검수 (기획 · 작품 잘 아는 사람) | 0단계 | 이채연 | EV-01b | |
-| EV-02 | 범위 밖 · 프롬프트 인젝션 · 19금 처리 질문 세트와 결과 분석 | 0단계 | 이수아 | - | 🟡 [#24](https://github.com/Team-STORIX/STORIX-AI/pull/24) 형식 · 채점 기준, 실제 채점은 검색 붙은 뒤 |
+| EV-02 | 범위 밖 · 프롬프트 인젝션 · 19금 처리 질문 세트와 결과 분석 | 0단계 | 이수아 | - | 🟡 [#24](https://github.com/Team-STORIX/STORIX-AI/pull/24) 형식 · 채점 기준, 세트 19금 기대 결과를 [#86](https://github.com/Team-STORIX/STORIX-AI/pull/86) 정책에 맞춤 [Hub#12](https://github.com/Team-STORIX/STORIX-AI-Hub/pull/12). 결과 분석은 평가를 돌린 뒤 |
 | EV-03 | Recall@10 · Precision@5 · 후보 밖 비율 · 성인 노출 채점 스크립트. CLI, 결과 JSON | 1단계 | 이채연 | EV-01c | ✅ [#71](https://github.com/Team-STORIX/STORIX-AI/pull/71) |
 | EV-04a | 검색 쪽: MVP 출시 기준 측정, v2 비교표 | 1단계 · 2단계 | 이채연 | EV-03 | |
 | EV-04b | 답변 · 정책 쪽: 실패 원인 분류(검색 누락 · 지어냄 · 정책 위반 · 말투)와 개선 우선순위 | 1단계 · 2단계 | 이수아 | EV-03 · EV-02 | |
@@ -127,14 +128,14 @@
 | 13 | ✅ BE-08 19금 · 서재 전달 | |
 | 14 | ✅ BE-13 지표 | |
 | 15 | ✅ EV-05a 대시보드 | |
-| 16 | AI-04a ES 매핑 (벡터 필드는 AI-03a 뒤) | |
-| 17 | AI-06 조건 추출 | |
-| 18 | AI-07a 필터 | |
-| 19 | AI-04c 전체 색인 (벡터는 AI-04b 뒤) | |
-| 20 | AI-07b 검색 (BM25 먼저, 벡터 들어오면 하이브리드) | |
-| 21 | AI-05 증분 색인 API | |
-| 22 | BE-10 적재 때 색인 호출 | |
-| 23 | 🟡 AI-08b **같이** (이채연 4) | |
+| 16 | ✅ AI-04a ES 매핑 (벡터 필드는 AI-03a 뒤) | |
+| 17 | ✅ AI-06 조건 추출 | |
+| 18 | ✅ AI-07a 필터 | |
+| 19 | ✅ AI-04c 전체 색인 (벡터는 AI-04b 뒤) | |
+| 20 | ✅ AI-07b 검색 (BM25 먼저, 벡터 들어오면 하이브리드) | |
+| 21 | ✅ AI-05 증분 색인 API | |
+| 22 | ✅ BE-10 적재 때 색인 호출 | |
+| 23 | ✅ AI-08b **같이** (이채연 4) · AI-08c 기획 맞춤 | |
 | 24 | AI-01c 하네스 ← EV-03 | |
 | 25 | EV-04b 오류 원인 분석 ← EV-03 | |
 
