@@ -80,11 +80,13 @@ def _squash(text: str) -> str:
 
 def split_work_types(work_types: tuple[str, ...], vague: tuple[str, ...], catalog: Catalog,
                      user_text: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """모델이 분명한 유형으로 뽑았어도 사용자가 그 유형 이름을 그대로 쓰지 않았거나 챗봇 설정에서 고를 수 없는 유형이면
-    모호한 표현으로 옮긴다. "소설" → 웹소설, "책" → 단행본, "만화" → 만화(출판) 처럼 모델이 가까운 이름 하나로 정해 버려서다."""
+    """모델이 분명한 유형으로 뽑았어도 사용자가 그 유형 이름을 쓰지 않았거나 챗봇 설정에서 고를 수 없는 유형이면
+    모호한 표현으로 옮긴다. "소설" → 웹소설, "책" → 단행본, "만화" → 만화(출판) 처럼 모델이 가까운 이름 하나로 정해 버려서다.
+    이름은 앞 두 글자만 본다. 줄임말("웹소")은 분명한 유형이고, "소설" · "책" 에는 그 두 글자(웹소 · 단행)가 없다."""
     text = _squash(user_text)
     selectable = set(catalog.selectable_works_types)
-    explicit = tuple(t for t in work_types if t in selectable and _squash(catalog.label("works_type", t)) in text)
+    explicit = tuple(t for t in work_types
+                     if t in selectable and _squash(catalog.label("works_type", t))[:2] in text)
     moved = tuple(t for t in work_types if t not in explicit)
     return explicit, tuple(dict.fromkeys(vague + moved)) if not explicit else ()
 

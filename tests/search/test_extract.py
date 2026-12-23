@@ -104,6 +104,9 @@ def test_work_type_needs_its_name_in_user_text():
     # 챗봇 설정에서 고를 수 없는 유형은 이름을 썼어도 모호한 표현으로 ("만화")
     c = parse_conditions(output(work_types=[other]), CATALOG, set(), f"회귀물 {label(other)} 추천")
     assert c.work_types == () and c.vague_work_types == (other,)
+    # 줄임말(앞 두 글자, "웹소")도 분명한 유형
+    c = parse_conditions(output(work_types=[picked]), CATALOG, set(), f"{label(picked)[:2]} 추천좀")
+    assert c.work_types == (picked,)
     # 앞 턴에서 말한 유형도 사용자가 쓴 글이다
     c = parse_conditions(output(work_types=[picked]), CATALOG, set(), f"{label(picked)} 추천해줘\n비슷한 거 더")
     assert c.work_types == (picked,)
