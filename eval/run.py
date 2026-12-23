@@ -1,12 +1,14 @@
 """평가 질문을 보내 결과를 모은다 (EV-03).
 
-    # dev BE(Spring) 테스터 API 로 (기본). 테스터 계정 JWT 는 .env 의 STORIX_TESTER_JWT
+    # dev BE(Spring) 테스터 API 로 (기본). .env 의 STORIX_TESTER_PENDING_ID 로 테스터 로그인해 토큰을 받는다
     uv run --env-file .env python -m eval.run \
         --cases eval/datasets/search.jsonl --base-url <dev BE 주소> --out eval/results/runs.jsonl
 
     # AI 서버를 바로 (Spring 이 없는 CI 하네스 · Hub 평가 게이트용). 토큰은 STORIX_AI_INTERNAL_TOKEN
     uv run --env-file .env python -m eval.run --target internal --base-url http://localhost:8090 ...
 
+- spring 토큰: STORIX_TESTER_PENDING_ID(테스터 가입 · Slack 승인 때 받은 값)로 POST /api/v1/auth/tester/login.
+  평가 중에 토큰이 만료돼 401 이 오면 한 번 다시 로그인해 그 질문을 다시 보낸다. STORIX_TESTER_JWT 를 넣으면 로그인 없이 그 토큰을 쓴다
 - spring: POST /api/v1/ai/chat/tester/search/stream (TESTER 계정만, dev · local 에만 있음). 질문마다 적은
   policy · context 를 그대로 AI 에 넘기고 AI 의 SSE 를 그대로 돌려준다. 대화 저장 · 사용 횟수 기록은 하지 않는다
 - internal: POST /internal/search/stream
@@ -45,6 +47,39 @@ class Target:
         if self.full_request:
             return {"X-Internal-Token": token}
         return {"Authorization": f"Bearer {token}"}
+
+
+LOGIN_PATH = "/api/v1/auth/tester/login"
+
+
+class TesterLogin(httpx.Auth):
+    """테스터 pendingId 로 로그인해 받은 액세스 토큰을 붙인다. 401 이면 한 번 다시 로그인해 같은 요청을 다시 보낸다.
+    질문을 여러 스레드가 같이 보내서 로그인은 한 번에 하나만 한다."""
+
+    def __init__(self, base_url: str, pending_id: str, timeout: float):
+        self._base_url, self._pending_id, self._timeout = base_url, pending_id, timeout
+        self._token: str | None = None
+        self._lock = threading.Lock()
+
+    def _login(self) -> str:
+        resp = httpx.post(f"{self._base_url.rstrip('/')}{LOGIN_PATH}", json={"pendingId": self._pending_id},
+                          timeout=self._timeout)
+        resp.raise_for_status()
+        return resp.json()["result"]["accessToken"]
+
+    def token(self, stale: str | None = None) -> str:
+        with self._lock:
+            if self._token is None or self._token == stale:
+                self._token = self._login()
+            return self._token
+
+    def auth_flow(self, request: httpx.Request):
+        used = self.token()
+        request.headers["Authorization"] = f"Bearer {used}"
+        response = yield request
+        if response.status_code == 401:
+            request.headers["Authorization"] = f"Bearer {self.token(stale=used)}"
+            yield request
 
 
 TARGETS = {
@@ -167,8 +202,16 @@ def main(argv: list[str] | None = None) -> None:
 
     target = TARGETS[args.target]
     token = os.environ.get(target.token_env)
-    if not token:
-        p.error(f"{target.token_env} 가 필요하다 (.env 에 넣고 uv run --env-file .env)")
+    pending_id = os.environ.get("STORIX_TESTER_PENDING_ID") if not target.full_request else None
+    if not token and not pending_id:
+        need = target.token_env if target.full_request else f"STORIX_TESTER_PENDING_ID (또는 {target.token_env})"
+        p.error(f"{need} 가 필요하다 (.env 에 넣고 uv run --env-file .env)")
+    auth = TesterLogin(args.base_url, pending_id, timeout=10.0) if not token else None
+    if auth is not None:
+        try:
+            auth.token()  # 시작 때 한 번 로그인해서 pendingId 가 틀리면 질문을 보내기 전에 멈춘다
+        except httpx.HTTPError as e:
+            p.error(f"테스터 로그인 실패: {type(e).__name__}")
     _, cases = load_cases(args.cases)
     skip = done_ids(args.out) if args.resume else set()
     todo = [(i, c) for i, c in enumerate(cases) if c.question_id not in skip]
@@ -178,7 +221,8 @@ def main(argv: list[str] | None = None) -> None:
     lock = threading.Lock()
     errors = 0
     with args.out.open("a" if args.resume else "w", encoding="utf-8") as out, \
-            httpx.Client(base_url=args.base_url, headers=target.headers(token), timeout=args.timeout) as client, \
+            httpx.Client(base_url=args.base_url, headers=target.headers(token) if token else {},
+                         auth=auth, timeout=args.timeout) as client, \
             ThreadPoolExecutor(args.workers) as pool:
         futures = [pool.submit(run_one, client, target, i, c) for i, c in todo]
         for n, fut in enumerate(as_completed(futures), 1):
