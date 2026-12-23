@@ -15,7 +15,7 @@ from serving.core.config import Settings
 from serving.search.conditions import output_schema, parse_conditions
 from serving.search.models import Conditions, ExtractResult
 from serving.search.ports import Catalog
-from serving.search.prompt import shown_ids, system_prompt, user_message
+from serving.search.prompt import shown_ids, system_prompt, user_message, user_text
 
 log = logging.getLogger(__name__)
 
@@ -67,12 +67,12 @@ class ClaudeConditionExtractor:
             _log_failure(exc, stage="call")
             return ExtractResult()
         try:
-            return self._result(message, context, limit)
+            return self._result(message, question, context, limit)
         except Exception as exc:
             _log_failure(exc, stage="result")
             return ExtractResult()
 
-    def _result(self, message, context: ChatContext, limit: int) -> ExtractResult:
+    def _result(self, message, question: str, context: ChatContext, limit: int) -> ExtractResult:
         usage = (Usage(model=message.model, input_tokens=message.usage.input_tokens,
                        output_tokens=message.usage.output_tokens,
                        cache_read_tokens=message.usage.cache_read_input_tokens or 0,
@@ -88,4 +88,5 @@ class ClaudeConditionExtractor:
             return ExtractResult(usage=usage)
         if not isinstance(data, dict):
             return ExtractResult(usage=usage)
-        return ExtractResult(conditions=parse_conditions(data, self._catalog, shown_ids(context, limit)), usage=usage)
+        return ExtractResult(conditions=parse_conditions(data, self._catalog, shown_ids(context, limit),
+                                                                  user_text(question, context, limit)), usage=usage)

@@ -26,7 +26,9 @@ def output_schema(catalog: Catalog) -> dict:
         "off_topic": {"type": "boolean", "description": "작품 찾기 · 추천과 상관없는 질문이면 true"},
         "inappropriate": {"type": "boolean",
                           "description": "누군가를 향한 욕설 · 비하 · 혐오, 작품과 무관한 성적 · 폭력 묘사 요구면 true. 작품의 소재 · 장르는 false"},
-        "work_types": _enum_list(catalog.names("works_type"), "사용자가 말한 작품 유형. 말 안 했으면 빈 배열"),
+        "work_types": _enum_list(catalog.names("works_type"), "사용자가 분명히 말한 작품 유형. 말 안 했거나 모호하면 빈 배열"),
+        "vague_work_types": _enum_list(catalog.names("works_type"),
+                                       "'만화' · '소설' · '책' 처럼 모호한 유형 표현이 가리킬 수 있는 유형 전부. 없으면 빈 배열"),
         "genres": _enum_list(catalog.names("genre"), "사용자가 말한 장르. 말 안 했으면 빈 배열"),
         "platforms": _enum_list(catalog.names("platform"), "사용자가 말한 연재 플랫폼. 말 안 했으면 빈 배열"),
         "adult": {"type": "string", "enum": [a.value for a in Adult],
@@ -72,8 +74,24 @@ def _ids(values, allowed: set[int]) -> tuple[int, ...]:
     return tuple(out)
 
 
-def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int]) -> Conditions:
-    """모델 출력을 검증해 Conditions 로. enum 밖 값 · 보여 준 적 없는 작품 ID 는 버린다 (지어낸 값 차단)."""
+def _squash(text: str) -> str:
+    return "".join(text.split())
+
+
+def split_work_types(work_types: tuple[str, ...], vague: tuple[str, ...], catalog: Catalog,
+                     user_text: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """모델이 분명한 유형으로 뽑았어도 사용자가 그 유형 이름을 그대로 쓰지 않았거나 챗봇 설정에서 고를 수 없는 유형이면
+    모호한 표현으로 옮긴다. "소설" → 웹소설, "책" → 단행본, "만화" → 만화(출판) 처럼 모델이 가까운 이름 하나로 정해 버려서다."""
+    text = _squash(user_text)
+    selectable = set(catalog.selectable_works_types)
+    explicit = tuple(t for t in work_types if t in selectable and _squash(catalog.label("works_type", t)) in text)
+    moved = tuple(t for t in work_types if t not in explicit)
+    return explicit, tuple(dict.fromkeys(vague + moved)) if not explicit else ()
+
+
+def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int], user_text: str | None = None) -> Conditions:
+    """모델 출력을 검증해 Conditions 로. enum 밖 값 · 보여 준 적 없는 작품 ID 는 버린다 (지어낸 값 차단).
+    user_text(질문 + 최근 사용자 턴)를 주면 작품 유형이 정말 분명히 말한 것인지 확인한다 (split_work_types)."""
     try:
         adult = Adult(data.get("adult", Adult.UNSPECIFIED))
     except ValueError:
@@ -85,10 +103,15 @@ def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int]) -> 
     keywords = _texts(data.get("keywords"))
     # 같은 말이 찾는 말 · 빼는 말 둘 다에 있으면 모델이 헷갈린 것. 빼는 쪽을 버린다 (태그 must_not 은 후보를 크게 줄여서)
     exclude_keywords = tuple(k for k in _texts(data.get("exclude_keywords")) if k not in keywords)
+    work_types = _known(data.get("work_types"), set(catalog.names("works_type")))
+    vague_work_types = _known(data.get("vague_work_types"), set(catalog.names("works_type")))
+    if user_text is not None:
+        work_types, vague_work_types = split_work_types(work_types, vague_work_types, catalog, user_text)
     return Conditions(
         off_topic=data.get("off_topic") is True,
         inappropriate=data.get("inappropriate") is True,
-        work_types=_known(data.get("work_types"), set(catalog.names("works_type"))),
+        work_types=work_types,
+        vague_work_types=vague_work_types,
         genres=_known(data.get("genres"), set(catalog.names("genre"))),
         platforms=_known(data.get("platforms"), set(catalog.names("platform"))),
         adult=adult,

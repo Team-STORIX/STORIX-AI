@@ -36,7 +36,7 @@ CONTEXT = ChatContext(
 
 
 def output(**overrides) -> dict:
-    base = {"off_topic": False, "inappropriate": False, "work_types": [], "genres": [], "platforms": [], "adult": "UNSPECIFIED", "purpose": "FIND",
+    base = {"off_topic": False, "inappropriate": False, "work_types": [], "vague_work_types": [], "genres": [], "platforms": [], "adult": "UNSPECIFIED", "purpose": "FIND",
             "keywords": [], "exclude_keywords": [], "reference_work_ids": [], "exclude_work_ids": [],
             "refers_to_shown": False, "refers_to_favorites": False,
             "target_titles": [], "reference_titles": []}
@@ -79,6 +79,34 @@ def test_parse_drops_unknown_enum_and_duplicates():
                                   CATALOG, set())
     assert conditions.genres == (genre,)
     assert conditions.keywords == ("육아",)
+
+
+def test_parse_vague_work_types():
+    types = CATALOG.names("works_type")
+    conditions = parse_conditions(output(vague_work_types=[types[0], "NOT_A_TYPE", types[2]]), CATALOG, set())
+    assert conditions.vague_work_types == (types[0], types[2]) and conditions.work_types == ()
+
+
+def test_work_type_needs_its_name_in_user_text():
+    def label(name):
+        return CATALOG.label("works_type", name)
+
+    selectable = CATALOG.selectable_works_types
+    picked = selectable[1]
+    other = next(t for t in CATALOG.names("works_type") if t not in selectable)
+
+    # 사용자가 유형 이름을 그대로 썼으면 분명한 유형
+    c = parse_conditions(output(work_types=[picked]), CATALOG, set(), f"회귀물 {label(picked)} 추천")
+    assert c.work_types == (picked,) and c.vague_work_types == ()
+    # 이름을 안 썼으면(모델이 "소설" → 웹소설 로 정함) 모호한 표현으로
+    c = parse_conditions(output(work_types=[picked]), CATALOG, set(), "회귀물 추천")
+    assert c.work_types == () and c.vague_work_types == (picked,)
+    # 챗봇 설정에서 고를 수 없는 유형은 이름을 썼어도 모호한 표현으로 ("만화")
+    c = parse_conditions(output(work_types=[other]), CATALOG, set(), f"회귀물 {label(other)} 추천")
+    assert c.work_types == () and c.vague_work_types == (other,)
+    # 앞 턴에서 말한 유형도 사용자가 쓴 글이다
+    c = parse_conditions(output(work_types=[picked]), CATALOG, set(), f"{label(picked)} 추천해줘\n비슷한 거 더")
+    assert c.work_types == (picked,)
 
 
 def test_parse_keeps_only_shown_work_ids():

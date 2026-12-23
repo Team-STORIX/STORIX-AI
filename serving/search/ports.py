@@ -16,6 +16,9 @@ class Catalog(Protocol):
 
     def label(self, kind: str, name: str) -> str: ...
 
+    @property
+    def selectable_works_types(self) -> list[str]: ...
+
 
 class ConditionExtractor(Protocol):
     async def extract(self, question: str, context: ChatContext) -> ExtractResult: ...
