@@ -13,13 +13,15 @@ serving/
 ├── chat/                대화 한 턴: 질문 받기 → search → answer → SSE
 ├── search/              검색 조건 만들기 · 후보 찾기 (①②③)
 │   └── client/          ES · Claude(Haiku) 구현
-└── answer/              후보를 보고 답변 생성 (⑦)
-    └── client/          Claude(Sonnet) 구현
+├── answer/              후보를 보고 답변 생성 (⑦)
+│   └── client/          Claude(Sonnet) 구현
+└── indexing/            작품 증분 색인 · 삭제 (Spring 이 작품 적재 · 수정 · 삭제 때 부름)
+    └── client/          ES 구현
 ```
 
-import 방향은 `main → chat → answer → search → core`. 아래는 위를 모른다. 도메인 로직은 `client/` 를 import 하지 않고 인터페이스(Protocol)만 쓰며, 구현체는 `main.py` · `chat/dependencies.py` 가 넣어 준다. `uv run lint-imports` (CI) 가 막는다 (`pyproject.toml` 의 `[tool.importlinter]`).
+import 방향은 `main → chat · indexing → answer → search → core`. 아래는 위를 모르고, chat 과 indexing 은 서로 모른다. 도메인 로직은 `client/` 를 import 하지 않고 인터페이스(Protocol)만 쓰며, 구현체는 `main.py` · 각 도메인의 `dependencies.py` 가 넣어 준다. `uv run lint-imports` (CI) 가 막는다 (`pyproject.toml` 의 `[tool.importlinter]`).
 
-v2 에서 요약 · 증분 색인 API 가 생기면 `serving/summary/` · `serving/indexing/` 처럼 도메인을 더한다.
+v2 에서 요약 API 가 생기면 `serving/summary/` 처럼 도메인을 더한다.
 
 ## 파일 이름 규칙
 
@@ -42,7 +44,7 @@ v2 에서 요약 · 증분 색인 API 가 생기면 `serving/summary/` · `servi
 
 | 파일 | 내용 |
 | --- | --- |
-| `main.py` | 앱 생성, `/health` · `/internal/ping`, 구현체 만들기(lifespan), 라우터 등록 |
+| `main.py` | 앱 생성, `/health` · `/internal/ping`, 구현체 만들기(lifespan), 라우터(대화 · 증분 색인) 등록 |
 | `core/config.py` | 환경변수 `STORIX_AI_*` 를 설정 클래스로 |
 | `core/security.py` | `/internal/**` 서비스 토큰 확인 |
 | `core/errors.py` | 스트림 시작 전 오류(401 · 404 · 422 · 500)를 `{code, message}` 한 모양으로. 422 는 틀린 칸 이름만(입력 값 안 돌려줌). 요청 들어오자마자 `X-Trace-Id` 를 로그 문맥에 붙임 |
@@ -72,6 +74,13 @@ v2 에서 요약 · 증분 색인 API 가 생기면 `serving/summary/` · `servi
 | `answer/service.py` | 후보 밖 · 중복 거르고 순위 다시 매기기(`to_recommended`) |
 | `answer/prompt.py` | `prompts/` 의 시스템 프롬프트 · 질문 턴을 읽어 조립, `recommend_works` 도구 정의 |
 | `answer/client/claude_answerer.py` | `Answerer` 의 Claude(Sonnet) 구현. 스트리밍, `recommend_works` 입력 검증 |
+| `indexing/api.py` | `POST /internal/index/works`. ES 가 안 되면 503 `SEARCH_UNAVAILABLE` |
+| `indexing/dependencies.py` | 색인기 · catalog 를 꺼내 주는 의존성 함수 |
+| `indexing/service.py` | `index_works`: catalog 에 없는 장르 · 플랫폼 거르기, 같은 작품 중복 · 넣기와 지우기 겹침 정리, 실패 작품 모으기 |
+| `indexing/ports.py` | 인터페이스 `WorkIndexer` · `Catalog` |
+| `indexing/exceptions.py` | `IndexUnavailable` |
+| `indexing/client/es_client.py` | `WorkIndexer` 의 ES 구현. 별칭 `works_ai` 가 있을 때만 쓰고(없으면 ES 가 보통 인덱스를 만들어 버려서), 없던 작품 삭제는 성공으로 |
+| `indexing/client/fallback.py` | 빈 구현 `NotReadyWorkIndexer` (ES 주소 없음 → 항상 503) |
 
 질문 하나가 끝나면(끊겨도) `search finished` 요약 로그 한 줄: 상태, 단계별 시간(`stageMs`: 조건 추출 · 제목 찾기 · 검색 · 답변 첫 글자 · 답변), 조건 enum 값 · 건수, 후보 · 추천 수, 모델 사용량. 질문 원문 · 키워드 글자는 남기지 않는다
 

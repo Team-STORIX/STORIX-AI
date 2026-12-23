@@ -64,6 +64,24 @@ def test_work_types_question_overrides_setting():
     assert work_types(state()) == []
 
 
+def test_vague_work_types_follow_setting():
+    manhwa = Conditions(vague_work_types=("WEBTOON", "COMIC"))
+    novel = Conditions(vague_work_types=("WEBNOVEL", "BOOK"))
+    book = Conditions(vague_work_types=("WEBTOON", "WEBNOVEL", "COMIC", "BOOK"))
+    # 설정과 겹치는 것만
+    assert work_types(state(manhwa, policy_types=("WEBTOON", "WEBNOVEL"))) == ["WEBTOON"]
+    assert work_types(state(novel, policy_types=("WEBTOON", "WEBNOVEL"))) == ["WEBNOVEL"]
+    assert work_types(state(novel, policy_types=("WEBTOON", "BOOK"))) == ["BOOK"]
+    # 다 해당하면 설정 그대로, 겹치는 게 없어도 설정 그대로
+    assert work_types(state(book, policy_types=("WEBTOON", "WEBNOVEL"))) == ["WEBTOON", "WEBNOVEL"]
+    assert work_types(state(manhwa, policy_types=("WEBNOVEL",))) == ["WEBNOVEL"]
+    # 설정이 없으면(상관없음) 그 말이 가리키는 유형 전부
+    assert work_types(state(manhwa)) == ["WEBTOON", "COMIC"]
+    # 분명히 말한 유형이 먼저
+    assert work_types(state(Conditions(work_types=("WEBNOVEL",), vague_work_types=("WEBTOON",)),
+                            policy_types=("WEBTOON",))) == ["WEBNOVEL"]
+
+
 def test_excluded_ids_library_shown_reference_but_keep_target():
     s = state(Conditions(exclude_work_ids=(5,), purpose=Purpose.RECOMMEND), library=(1, 2), shown=(3, 4, 5, 9),
               target=(4,), reference=(9, 3))

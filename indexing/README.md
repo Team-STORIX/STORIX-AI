@@ -1,6 +1,6 @@
 # indexing
 
-작품 색인 스크립트와 증분 색인 로직. 설계는 [docs/indexing.md](../docs/architecture/indexing.md)
+작품 전체 색인 스크립트. 설계는 [docs/indexing.md](../docs/architecture/indexing.md). 작품 하나씩 바로 반영하는 증분 색인 API 는 서버 쪽 `serving/indexing/` (문서 모양은 같다)
 
 | 파일 | 내용 |
 | --- | --- |

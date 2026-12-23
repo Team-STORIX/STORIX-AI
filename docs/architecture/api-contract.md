@@ -133,6 +133,23 @@ data: {"messageId":31,"status":"OK"}
 - 라벨 항목 정의와 embed_text 규칙도 여기에 문서로 둠
 - 형식이 같으면 안에서 어떤 모델을 쓰든 서빙 쪽은 그대로 동작
 
+### 증분 색인 `POST /internal/index/works`
+
+작품 적재 · 수정 · 삭제 때 Spring 이 불러 검색 색인(별칭 `works_ai`)에 바로 반영한다. 형식 원본은 `schemas/index.py`.
+
+| 구분 | 내용 |
+| --- | --- |
+| 요청 | `upserts` (작품 최대 500: workId · title · nicknames · authors · description · tags · genres · workType · platforms · adult), `deleteWorkIds` (최대 500). enum 값은 이름 (`ROFAN`) |
+| 응답 200 | `{"indexed": 2, "deleted": 1, "failedWorkIds": [7]}` |
+| 503 `SEARCH_UNAVAILABLE` | ES 연결 안 됨 · 별칭 없음. 아무것도 반영되지 않았을 수 있어 요청을 그대로 다시 보낸다 |
+| 422 `INVALID_REQUEST` | 형식 틀림 · 500개 넘음 |
+
+- 작품 ID 를 문서 ID 로 덮어쓴다. 수정도 작품 전체를 보낸다 (바뀐 칸만 보내지 않음)
+- 같은 요청을 다시 보내도 결과가 같다. 원래 없던 작품을 지우면 지운 것으로 센다
+- 장르 · 플랫폼이 catalog 에 없는 작품은 넣지 않고 `failedWorkIds` 로 돌려준다. ES 가 거절한 작품도 같다. Spring 은 이 작품만 다시 보내거나 로그로 남긴다
+- 같은 요청에 넣을 작품과 지울 작품이 겹치면 지운다
+- 전체 재색인 중(새 인덱스를 채우는 동안)에 들어온 증분은 지금 별칭이 가리키는 인덱스에만 들어간다. 별칭을 옮긴 뒤 따라잡기는 HUB-05
+
 ## 6. 개발 순서
 
 ```mermaid

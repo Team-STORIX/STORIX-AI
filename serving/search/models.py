@@ -24,6 +24,8 @@ class Conditions:
     # 누군가를 향한 욕설 · 비하 · 혐오, 작품과 무관한 성적 · 폭력 묘사 요구 (운영 정책 1-2). 검색하지 않고 안내
     inappropriate: bool = False
     work_types: tuple[str, ...] = ()
+    # "만화" · "소설" · "책" 처럼 모호한 말이 가리킬 수 있는 유형 전부. 챗봇 설정과 겹치는 것만 쓴다 (policy.work_types)
+    vague_work_types: tuple[str, ...] = ()
     genres: tuple[str, ...] = ()
     platforms: tuple[str, ...] = ()
     adult: Adult = Adult.UNSPECIFIED

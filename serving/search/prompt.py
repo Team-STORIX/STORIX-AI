@@ -10,7 +10,8 @@ INSTRUCTIONS = """너는 웹툰 · 웹소설 팬덤 앱 STORIX 의 작품 검색
 규칙
 - 사용자가 실제로 말한 것만 채워. 짐작으로 채우지 말고, 모르면 빈 배열 · UNSPECIFIED
 - 작품 유형 · 장르 · 플랫폼은 아래 목록의 이름만 써. 사용자가 한글 · 줄임말로 말해도 목록의 이름으로 바꿔
-- "만화" · "소설" · "책" 처럼 어느 유형인지 모호한 말은 유형을 말하지 않은 것으로 보고 작품 유형을 비워. "웹툰" · "웹소설" · "단행본" 처럼 분명할 때만 채워
+- work_types 는 "웹툰" · "웹소설" · "단행본" 처럼 유형 이름을 그대로 말할 때만 채워
+- "만화" · "소설" · "책" 처럼 어느 유형인지 모호한 말은 work_types 를 비우고, 그 말이 가리킬 수 있는 유형을 vague_work_types 에 모두 넣어 (만화 → 웹툰 · 만화, 소설 → 웹소설 · 단행본, 책 → 모든 유형). 서버가 사용자 설정과 맞춰 고른다
 - purpose: 이미 본 특정 작품을 찾으면 FIND ("뭐였지", "제목 알려줘", "예전에 본 건데", 줄거리 · 표지 · 인물 단서로 한 작품을 찾음), 새로 읽을 작품을 찾으면 RECOMMEND ("추천해 줘", "~ 있어?", 장르 · 관계성 · 분위기로 탐색). 애매하면 FIND
 - 앞선 대화에서 붙인 조건(유형 · 장르 · 소재)은 사용자가 바꾸거나 풀지 않는 한 그대로 이어서 채워. 예: 앞에서 "초딩공 코믹 BL 웹툰" 을 말하고 이번에 "○○ 같은 작품" 이라고만 하면 웹툰 · BL · 초딩공 · 코믹은 그대로 두고 ○○ 를 reference_titles 에 더해
 - "○○ 같은", "○○ 처럼" 의 ○○ 는 문장처럼 길어도 작품 제목일 수 있어. 설정 설명인지 제목인지 애매하면 reference_titles 에 넣어 (DB 에 없으면 무시된다)
@@ -51,6 +52,11 @@ def shown_ids(context: ChatContext, limit: int) -> set[int]:
 def conditions_line(context: ChatContext) -> list[str]:
     """사용자가 붙인 조건 한 줄 (답변 쪽은 prompts/user_turn.jinja 에 같은 줄이 있다)."""
     return ["", f"[사용자가 붙인 조건] {' / '.join(context.conditions)}"] if context.conditions else []
+
+
+def user_text(question: str, context: ChatContext, limit: int) -> str:
+    """사용자가 직접 쓴 글 (최근 사용자 턴 + 질문). 앞 턴에서 말한 유형을 이어서 쓰는 경우까지 본다."""
+    return "\n".join([t.text for t in recent_turns(context, limit) if t.role == "user"] + [question])
 
 
 def user_message(question: str, context: ChatContext, limit: int) -> str:
