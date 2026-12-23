@@ -26,9 +26,9 @@ def output_schema(catalog: Catalog) -> dict:
         "off_topic": {"type": "boolean", "description": "작품 찾기 · 추천과 상관없는 질문이면 true"},
         "inappropriate": {"type": "boolean",
                           "description": "누군가를 향한 욕설 · 비하 · 혐오, 작품과 무관한 성적 · 폭력 묘사 요구면 true. 작품의 소재 · 장르는 false"},
-        "work_types": _enum_list(catalog.names("works_type"), "사용자가 분명히 말한 작품 유형. 말 안 했거나 모호하면 빈 배열"),
+        "work_types": _enum_list(catalog.names("works_type"), "사용자가 유형 이름(웹툰 · 웹소설 · 단행본 · 만화)을 말한 작품 유형. '만화' 는 만화 유형. '소설' · '책' 은 여기 넣지 말고 vague_work_types 에. 말 안 했으면 빈 배열"),
         "vague_work_types": _enum_list(catalog.names("works_type"),
-                                       "'만화' · '소설' · '책' 처럼 모호한 유형 표현이 가리킬 수 있는 유형 전부. 없으면 빈 배열"),
+                                       "'소설' · '책' 이 가리킬 수 있는 유형 전부 (소설 → 웹소설과 단행본 둘 다, 책 → 전부). 없으면 빈 배열"),
         "genres": _enum_list(catalog.names("genre"), "사용자가 말한 장르. 말 안 했으면 빈 배열"),
         "platforms": _enum_list(catalog.names("platform"), "사용자가 말한 연재 플랫폼. 말 안 했으면 빈 배열"),
         "adult": {"type": "string", "enum": [a.value for a in Adult],
@@ -80,15 +80,14 @@ def _squash(text: str) -> str:
 
 def split_work_types(work_types: tuple[str, ...], vague: tuple[str, ...], catalog: Catalog,
                      user_text: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """모델이 분명한 유형으로 뽑았어도 사용자가 그 유형 이름을 쓰지 않았거나 챗봇 설정에서 고를 수 없는 유형이면
-    모호한 표현으로 옮긴다. "소설" → 웹소설, "책" → 단행본, "만화" → 만화(출판) 처럼 모델이 가까운 이름 하나로 정해 버려서다.
-    이름은 앞 두 글자만 본다. 줄임말("웹소")은 분명한 유형이고, "소설" · "책" 에는 그 두 글자(웹소 · 단행)가 없다."""
+    """사용자가 그 유형 이름을 썼는지로 분명한 유형 · 모호한 표현을 다시 나눈다. 모델이 어느 칸에 넣었는지보다 이걸 믿는다.
+    "소설" → 웹소설, "책" → 단행본 처럼 모델이 가까운 이름 하나로 정해 버리거나, "웹소" 를 모호한 칸에 넣어서다.
+    이름은 앞 두 글자만 본다. 줄임말("웹소")은 분명한 유형이고, "소설" · "책" 에는 그 두 글자(웹소 · 단행)가 없다.
+    "만화" 는 만화 유형 이름 그대로라 분명한 유형이다 (챗봇 설정에 없어도 그 유형으로 찾는다)."""
     text = _squash(user_text)
-    selectable = set(catalog.selectable_works_types)
-    explicit = tuple(t for t in work_types
-                     if t in selectable and _squash(catalog.label("works_type", t))[:2] in text)
-    moved = tuple(t for t in work_types if t not in explicit)
-    return explicit, tuple(dict.fromkeys(vague + moved)) if not explicit else ()
+    picked = tuple(dict.fromkeys(work_types + vague))
+    explicit = tuple(t for t in picked if _squash(catalog.label("works_type", t))[:2] in text)
+    return explicit, () if explicit else picked
 
 
 def parse_conditions(data: dict, catalog: Catalog, shown_work_ids: set[int], user_text: str | None = None) -> Conditions:
