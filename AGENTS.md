@@ -31,7 +31,7 @@ Claude Code · Codex 같은 AI 도구가 같이 읽는 규칙 원본이다. `CLA
 - `/health` 만 열려 있고 `/internal/**` 는 `X-Internal-Token` 헤더가 맞아야 한다. API 문서 화면은 끈다
 - 검색은 `STORIX_AI_ES_URL` 의 ES 별칭 `works_ai` 를 본다. 없으면 질문이 `SEARCH_UNAVAILABLE`. 로컬은 전체 색인으로 채운다. ES 테스트는 `STORIX_AI_TEST_ES_URL=http://localhost:9200 uv run pytest` (테스트가 `works_ai` 별칭이 있는 ES 는 건드리지 않고 건너뛴다)
 - 기동 때 작품 enum 카탈로그를 `STORIX_AI_SPRING_BASE_URL` 의 BE 에서 받고, 못 받으면 뜨지 않는다. BE 없이 띄울 때는 `STORIX_AI_CATALOG_FILE=tests/fixtures/works_catalog.json`
-- CI(`.github/workflows/ci.yml`)는 PR · push 마다 pytest · `lint-imports` 와 이미지 빌드 · `/health` 기동 확인을 한다. ECR push · 배포는 배포 위치가 정해지면 붙인다
+- CI(`.github/workflows/ci.yml`)는 PR · push 마다 pytest · `lint-imports` 와 이미지 빌드 · `/health` 기동 확인을 한다. CD(`.github/workflows/cd.yml`)는 CI 가 통과한 push 에서 ECR 에 이미지를 올리고 서버 컨테이너를 바꾼다. develop → dev, main → prod (`secrets.PROD_INSTANCE_ID`). prod 는 처음 띄우기 전에 prod ES 에 전체 색인으로 `works_ai` 별칭을 만들어 둔다
 - 로그는 JSON 한 줄씩 stdout (`serving/core/logs.py`). 로컬에서 읽기 편하게 하려면 `STORIX_AI_LOG_JSON=false`. 질문 원문 · 대화 글은 로그에 남기지 않는다
 
 ## 폴더
