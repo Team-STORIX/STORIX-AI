@@ -1,6 +1,6 @@
 name: CD
 
-# CI 가 develop · main push 에서 통과하면 arm64 이미지를 ECR 에 올린다. develop 은 dev 서버 컨테이너까지 바꾼다
+# CI 가 develop · main push 에서 통과하면 arm64 이미지를 ECR 에 올리고 서버 컨테이너를 바꾼다. develop → dev, main → prod
 # 서버의 compose · .env 는 STORIX-BE 배포가 만든다. 여기서는 ai 서비스 이미지만 바꾼다
 on:
   workflow_run:
@@ -60,13 +60,13 @@ jobs:
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,mode=max,scope=arm64
 
-  deploy-dev:
-    name: dev 서버 교체
+  deploy:
+    name: ${{ needs.push.outputs.env }} 서버 교체
     needs: push
-    if: needs.push.outputs.env == 'dev'
     runs-on: ubuntu-latest
     env:
-      INSTANCE_ID: ${{ secrets.DEV_INSTANCE_ID }}
+      TARGET: ${{ needs.push.outputs.env }}
+      INSTANCE_ID: ${{ needs.push.outputs.env == 'prod' && secrets.PROD_INSTANCE_ID || secrets.DEV_INSTANCE_ID }}
     steps:
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
@@ -74,6 +74,7 @@ jobs:
           aws-region: ap-northeast-2
 
       # dev 서버는 밤에 꺼진다. 꺼져 있을 때 건너뛰면 켜져도 예전 이미지로 뜨니 이 실행을 다시 돌린다
+      # prod 서버는 늘 켜져 있어야 하니 꺼져 있으면 실패로 끝낸다
       - name: 서버 확인
         id: ping
         run: |
@@ -82,6 +83,9 @@ jobs:
             --query 'InstanceInformationList[0].PingStatus' --output text)
           if [ "$PING" = "Online" ]; then
             echo "online=true" >> "$GITHUB_OUTPUT"
+          elif [ "$TARGET" = "prod" ]; then
+            echo "::error::prod 서버($INSTANCE_ID)가 SSM 에 연결돼 있지 않다 ($PING)"
+            exit 1
           else
             echo "online=false" >> "$GITHUB_OUTPUT"
             echo "::warning::dev 서버가 꺼져 있어 교체를 건너뛴다. 켠 뒤 이 실행을 다시 돌린다"
