@@ -1,0 +1,66 @@
+[project]
+name = "storix-ai"
+version = "0.1.0"
+description = "STORIX AI 작품 검색 서버"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+    "anthropic>=1,<2",
+    "httpx>=0.28,<1",
+    "elasticsearch[async]>=8.18,<9",
+    "tzdata>=2025.1",
+    "jinja2>=3.1,<4",
+]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.1",
+    "pytest>=8.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+# 모듈 구조 제약 (ArchUnit 같은 것). uv run lint-imports, CI 에서도 돈다
+[tool.importlinter]
+root_packages = ["schemas", "serving"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "계약(schemas)은 서빙 코드를 모른다"
+type = "forbidden"
+source_modules = ["schemas"]
+forbidden_modules = ["serving"]
+
+[[tool.importlinter.contracts]]
+name = "도메인 방향: main → chat · indexing → answer → search → core (아래는 위를 모른다. chat 과 indexing 은 서로 모른다)"
+type = "layers"
+layers = ["serving.main", "serving.chat | serving.indexing", "serving.answer", "serving.search", "serving.core"]
+
+[[tool.importlinter.contracts]]
+name = "도메인 안에서 바깥 연결 구현(client)은 도메인 로직이 import 하지 않는다 (주입은 chat.dependencies · main)"
+type = "forbidden"
+source_modules = ["serving.search.models", "serving.search.ports", "serving.search.exceptions",
+                  "serving.search.prompt", "serving.search.conditions", "serving.search.extract",
+                  "serving.search.candidates", "serving.search.filters", "serving.search.query", "serving.search.policy",
+                  "serving.answer.models", "serving.answer.ports", "serving.answer.service",
+                  "serving.answer.prompt", "serving.chat.service", "serving.chat.summary_log",
+                  "serving.indexing.ports", "serving.indexing.exceptions", "serving.indexing.service"]
+forbidden_modules = ["serving.search.client", "serving.answer.client", "serving.indexing.client"]
+
+[[tool.importlinter.contracts]]
+name = "ES · HTTP 연결은 client · core 에서만"
+type = "forbidden"
+source_modules = ["serving.chat", "serving.answer", "serving.search", "serving.indexing"]
+forbidden_modules = ["elasticsearch", "httpx"]
+ignore_imports = ["serving.search.client.es_client -> elasticsearch",
+                  "serving.indexing.client.es_client -> elasticsearch"]
+# BE 카탈로그(core.catalog)가 httpx 를 쓰는 건 간접이라 괜찮다. 직접 import 만 막는다
+allow_indirect_imports = true

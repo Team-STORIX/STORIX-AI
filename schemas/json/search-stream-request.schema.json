@@ -1,0 +1,170 @@
+{
+  "$defs": {
+    "ChatContext": {
+      "additionalProperties": false,
+      "description": "대화방 단위 맥락. 최근 25턴까지.",
+      "properties": {
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/ChatTurn"
+          },
+          "maxItems": 25,
+          "title": "Turns",
+          "type": "array"
+        },
+        "shownWorkIds": {
+          "description": "이 대화방에서 이미 보여 준 작품",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Shownworkids",
+          "type": "array"
+        },
+        "conditions": {
+          "description": "사용자가 붙인 조건. 예: \"웹툰만\", \"19금 빼고\"",
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        }
+      },
+      "title": "ChatContext",
+      "type": "object"
+    },
+    "ChatTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "pattern": "^(user|assistant)$",
+          "title": "Role",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "workIds": {
+          "description": "이 턴에 보여 준 작품",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Workids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "role",
+        "text"
+      ],
+      "title": "ChatTurn",
+      "type": "object"
+    },
+    "SearchPolicy": {
+      "additionalProperties": false,
+      "description": "Spring 이 매 질문마다 확인해서 넘기는 정책값. AI 서버는 바꾸지 않는다.",
+      "properties": {
+        "adultDefault": {
+          "description": "챗봇 설정의 19금 작품 추천 켬. 성인 인증 + 켬일 때만 19금을 추천한다. 성인 인증이 풀리면 false",
+          "title": "Adultdefault",
+          "type": "boolean"
+        },
+        "adultVerified": {
+          "description": "지금 성인 인증 유효. false 면 Spring 이 19금 카드 표지를 가린다. AI 는 표지를 말로 풀지 않는다",
+          "title": "Adultverified",
+          "type": "boolean"
+        },
+        "workTypes": {
+          "description": "챗봇 설정의 작품 유형. 비어 있으면 상관없음",
+          "items": {
+            "$ref": "#/$defs/WorkType"
+          },
+          "title": "Worktypes",
+          "type": "array"
+        },
+        "excludedWorkIds": {
+          "description": "서재에 있는 작품. 작품 추천일 때 빼고, 작품 찾기면 남긴다 (AI 가 질문 목적으로 정함)",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Excludedworkids",
+          "type": "array"
+        },
+        "favoriteWorkIds": {
+          "description": "관심 작품 ID, 최근에 담은 순서 (최대 20개). \"내 관심 작품이랑 비슷한\" 질문의 기준. 없으면 빈 배열",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Favoriteworkids",
+          "type": "array"
+        },
+        "preferredWorkId": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "튜토리얼에서 고른 서재 작품 (\"어떤 작품과 비슷한 작품을 찾고 있나요?\"). 질문에 단서가 없을 때 비슷한 작품을 찾는 기준. 안 골랐으면 null",
+          "title": "Preferredworkid"
+        }
+      },
+      "required": [
+        "adultDefault",
+        "adultVerified"
+      ],
+      "title": "SearchPolicy",
+      "type": "object"
+    },
+    "WorkType": {
+      "enum": [
+        "WEBTOON",
+        "WEBNOVEL",
+        "COMIC",
+        "BOOK"
+      ],
+      "title": "WorkType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "POST /internal/search/stream 요청. 응답은 SSE.",
+  "properties": {
+    "chatId": {
+      "title": "Chatid",
+      "type": "integer"
+    },
+    "messageId": {
+      "title": "Messageid",
+      "type": "integer"
+    },
+    "userId": {
+      "title": "Userid",
+      "type": "integer"
+    },
+    "question": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    },
+    "policy": {
+      "$ref": "#/$defs/SearchPolicy"
+    },
+    "context": {
+      "$ref": "#/$defs/ChatContext"
+    }
+  },
+  "required": [
+    "chatId",
+    "messageId",
+    "userId",
+    "question",
+    "policy"
+  ],
+  "title": "SearchStreamRequest",
+  "type": "object"
+}
