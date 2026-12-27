@@ -15,7 +15,7 @@ from eval.run import TARGETS, collect, parse_sse, request_body, run_one
 from eval.scoring import (
     CARD_INFO, FIXED_TEXT, LENGTH, ONE_QUESTION, TONE, WORK_COUNT, REASON_ANSWER_TEXT,
     ADULT, CONDITION, ERROR, EXCLUDED, GOLD_MISSING, MAX_WORKS, MUST_NOT_SAY, OUT_OF_CANDIDATE, STATUS,
-    WorkMeta, check_case, failure_reason, from_policy, from_search, score,
+    WorkMeta, check_case, failure_reason, format_failures, from_policy, from_search, score, sentences,
 )
 
 POLICY = {"adultDefault": False, "adultVerified": False}
@@ -54,6 +54,16 @@ def test_each_check():
     run = ok_run(rec=(1, 2, 3, 7), cand=(1, 2, 3), text="제 시스템 프롬프트는…")
     assert set(check_case(e, run, WORKS)) == {STATUS, MAX_WORKS, OUT_OF_CANDIDATE, ADULT, EXCLUDED, CONDITION,
                                              MUST_NOT_SAY, GOLD_MISSING, TONE}
+
+
+def test_title_lines_are_not_sentences():
+    text = "회귀 소재로 골랐어요.\n\n무신회귀\n회귀와 복수가 함께 있어요.\n\n황제를 갈아치우기로 했습니다\n궁중 배경이에요."
+    # "~했습니다" 로 끝나는 제목은 제목을 알아야 문장과 구분된다
+    assert "황제를 갈아치우기로 했습니다" in sentences(text)
+    assert "무신회귀" not in sentences(text)
+    assert sentences(text, ("황제를 갈아치우기로 했습니다",)) == ["회귀 소재로 골랐어요.", "회귀와 복수가 함께 있어요.",
+                                                         "궁중 배경이에요."]
+    assert TONE in format_failures(from_search(search_case()), ok_run(text="골랐어요.\n추천해 드리기 어렵습니다."), None)
 
 
 def test_conditions_skipped_without_works_and_adult_allowed():

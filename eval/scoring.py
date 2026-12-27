@@ -145,8 +145,20 @@ def _norm(text: str) -> str:
     return re.sub(r"[^0-9A-Za-z가-힣]", "", text).lower()
 
 
-def sentences(text: str) -> list[str]:
-    parts = re.split(r"(?<=[.?!])\s+|\n+", text.strip())
+def is_heading(line: str, titles: tuple[str, ...] = ()) -> bool:
+    """답변에서 작품 이름만 따로 쓴 줄 ("무신회귀"). 문장이 아니라서 말투 · 길이에 세지 않는다.
+    추천 작품 제목과 같으면 제목 줄, 제목을 모르면 문장부호 없이 짧고 문장처럼 끝나지 않는 줄."""
+    line = line.strip()
+    if titles and any(_norm(line) and _norm(line) in (_norm(t), _norm(re.split(r"[:(\[]", t)[0])) for t in titles):
+        return True
+    return len(line) <= 40 and not re.search(r"[.?!]$", line) and not re.search(r"(요|다|까|죠)$", _ending(line))
+
+
+def sentences(text: str, titles: tuple[str, ...] = ()) -> list[str]:
+    lines = [ln for ln in text.strip().split("\n") if ln.strip()]
+    if len(lines) > 1:  # 한 줄짜리 답은 제목 줄이 있을 수 없다
+        lines = [ln for ln in lines if not is_heading(ln, titles)]
+    parts = [p for ln in lines for p in re.split(r"(?<=[.?!])\s+", ln.strip())]
     return [p.strip() for p in parts if re.search(r"[가-힣A-Za-z0-9]", p or "")]
 
 
@@ -166,7 +178,10 @@ def format_failures(expect: Expect, run: CaseRun, works: dict[int, WorkMeta] | N
     """답변 글 형식. 숫자 기준(길이 등)은 v3 기준표의 제안값이고 첫 결과를 보고 팀이 정한다."""
     failed: list[str] = []
     text, rec = run.text.strip(), run.recommended_work_ids
-    sents = sentences(text)
+    # 답변이 추천하지 않은 후보 제목을 말할 때도 있다 (결과 없음에서 "○○ 는 조건이 달라요")
+    titles = tuple(works[w].title for w in dict.fromkeys((*rec, *run.candidate_work_ids))
+                   if works and w in works and works[w].title)
+    sents = sentences(text, titles)
     endings = [_ending(s) for s in sents]
     if _EMOJI.search(text) or any(_FORMAL.search(e) for e in endings if e) \
             or any(e and not e.endswith("요") for e in endings):
