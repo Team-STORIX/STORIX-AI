@@ -20,9 +20,24 @@ dev = [
     "import-linter>=2.1",
     "pytest>=8.3",
 ]
+# 임베딩 모델 비교(eval/embedding). 서빙 이미지에는 안 들어간다: uv sync --group embedding
+embedding = [
+    "sentence-transformers>=5.1,<6",
+    "torch>=2.6",
+    "psutil>=6",
+]
 
 [tool.uv]
 package = false
+
+# torch 는 CPU 빌드만 받는다 (서버 · 노트북 모두 GPU 없음, CUDA 빌드는 몇 GB)
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
